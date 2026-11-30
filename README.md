@@ -81,6 +81,14 @@ git push -u origin main
 
 El mínimo es de **4 caracteres**. Supabase exige 6 por defecto, así que a las contraseñas de 4 o 5 caracteres la aplicación les agrega un sufijo interno antes de enviarlas (la persona nunca lo escribe). Las de 6 o más se envían tal cual, así que los usuarios existentes siguen funcionando. Podés personalizar el sufijo con la variable opcional `CLAVE_SUFIJO` (ver `.env.example`); definila antes de crear usuarios con contraseñas cortas y no la cambies después. Con contraseñas tan cortas conviene que los administradores usen una más larga.
 
+## Mucamas que también cubren como conserje
+
+En **Usuarios**, a una mucama se le puede tildar «Mucama que también cubre turnos como conserje». Esa mucama aparece además en la grilla y en el resumen de **Conserjes** (con la etiqueta «mucama»), y ahí se le cargan los turnos de conserje (por ejemplo, la noche). Cada persona tiene un solo turno por día: si cubre como conserje, ese día no figura como mucama.
+
+Para la cobertura de 24 h solo cuentan los códigos propios de conserje; los compartidos (por ejemplo M/T/N de Xpres) no permiten saber si trabajó de mucama o de conserje, así que no suman. Si hace falta, se puede crear un código de conserje propio para ese caso en la tabla `codigos_turno`.
+
+Antes de publicar esta versión, ejecutá `supabase/parche_02_mucamas_conserje.sql` en el SQL Editor de Supabase (el `schema.sql` ya lo incluye para instalaciones nuevas).
+
 ## Cómo funciona
 
 | Pantalla | Quién | Qué hace |
