@@ -1,30 +1,12 @@
-import './globals.css'
-import { Public_Sans } from 'next/font/google'
-import RegisterSW from '@/components/RegisterSW'
+import { requirePerfil } from '@/lib/auth'
+import Nav from '@/components/Nav'
 
-const fuente = Public_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' })
-
-export const metadata = {
-  title: { default: 'Turnos', template: '%s · Turnos' },
-  description: 'Consulta y gestión de turnos de conserjes y mucamas.',
-  applicationName: 'Turnos',
-  appleWebApp: { capable: true, title: 'Turnos', statusBarStyle: 'default' },
-  icons: { icon: '/icons/icon-192.png', apple: '/icons/apple-touch-icon.png' },
-}
-
-export const viewport = {
-  themeColor: '#16213A',
-  width: 'device-width',
-  initialScale: 1,
-}
-
-export default function RootLayout({ children }) {
+export default async function AppLayout({ children }) {
+  const perfil = await requirePerfil()
   return (
-    <html lang="es" className={fuente.variable}>
-      <body className="font-sans">
-        {children}
-        <RegisterSW />
-      </body>
-    </html>
+    <div className="min-h-dvh md:pl-56">
+      <Nav rol={perfil.rol} nombre={perfil.alias || perfil.apellido_nombre} />
+      <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 md:px-8 md:pb-12">{children}</main>
+    </div>
   )
 }
