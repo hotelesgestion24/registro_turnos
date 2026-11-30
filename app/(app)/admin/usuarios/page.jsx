@@ -11,7 +11,7 @@ export default async function Usuarios() {
   const yo = await requirePerfil()
   const supabase = createClient()
   const { data: usuarios } = await supabase
-    .from('perfiles').select('*').order('rol').order('grupo').order('legajo')
+    .from('perfiles').select('*').order('legajo', { ascending: true, nullsFirst: false })
   const sugerido = PALETA[(usuarios?.length || 0) % PALETA.length]
 
   return (
