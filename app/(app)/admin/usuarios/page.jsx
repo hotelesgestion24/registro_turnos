@@ -24,7 +24,7 @@ export default async function Usuarios() {
           <UsuarioCampos color={sugerido} prefijo="nuevo" />
           <div>
             <label htmlFor="nuevo-pass" className="etiqueta">Contraseña inicial</label>
-            <input id="nuevo-pass" name="password" type="password" minLength={8} required autoComplete="new-password" className="campo" />
+            <input id="nuevo-pass" name="password" type="password" minLength={4} required autoComplete="new-password" className="campo" />
           </div>
           <div className="sm:col-span-2">
             <Enviar>Crear usuario</Enviar>
@@ -56,7 +56,7 @@ export default async function Usuarios() {
                   <UsuarioCampos u={u} color={sugerido} prefijo={`u${u.id.slice(0, 8)}`} />
                   <div>
                     <label htmlFor={`p${u.id}`} className="etiqueta">Contraseña nueva (dejar vacío para no cambiarla)</label>
-                    <input id={`p${u.id}`} name="password" type="password" minLength={8} autoComplete="new-password" className="campo" />
+                    <input id={`p${u.id}`} name="password" type="password" minLength={4} autoComplete="new-password" className="campo" />
                   </div>
                   <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium">
                     <input type="checkbox" name="activo" defaultChecked={u.activo} className="h-5 w-5" disabled={u.id === yo.id} />

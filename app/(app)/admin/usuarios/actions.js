@@ -2,6 +2,7 @@
 import { revalidatePath } from 'next/cache'
 import { adminClient } from '@/lib/supabase/admin'
 import { requireAdmin } from '@/lib/auth'
+import { CLAVE_MIN, claveSupabase } from '@/lib/clave'
 
 function leer(fd) {
   const rol = fd.get('rol') === 'admin' ? 'admin' : 'empleado'
@@ -27,7 +28,7 @@ function validar(d) {
 
 function traducir(msg = '') {
   if (/already|registered|exists/i.test(msg)) return 'Ya existe un usuario con ese correo.'
-  if (/password/i.test(msg)) return 'La contraseña no es válida (mínimo 8 caracteres).'
+  if (/password/i.test(msg)) return `La contraseña no es válida (mínimo ${CLAVE_MIN} caracteres).`
   return msg || 'No se pudo completar la operación.'
 }
 
@@ -38,10 +39,10 @@ export async function crearUsuario(prev, fd) {
     const password = String(fd.get('password') || '')
     const falta = validar(d)
     if (falta) return { ok: false, mensaje: falta }
-    if (password.length < 8) return { ok: false, mensaje: 'La contraseña inicial debe tener al menos 8 caracteres.' }
+    if (password.length < CLAVE_MIN) return { ok: false, mensaje: `La contraseña inicial debe tener al menos ${CLAVE_MIN} caracteres.` }
 
     const admin = adminClient()
-    const { data, error } = await admin.auth.admin.createUser({ email: d.email, password, email_confirm: true })
+    const { data, error } = await admin.auth.admin.createUser({ email: d.email, password: claveSupabase(password), email_confirm: true })
     if (error) return { ok: false, mensaje: traducir(error.message) }
 
     const { error: e2 } = await admin.from('perfiles').insert({ id: data.user.id, ...d })
@@ -68,7 +69,7 @@ export async function actualizarUsuario(prev, fd) {
     if (id === yo.id && (d.rol !== 'admin' || !activo)) {
       return { ok: false, mensaje: 'No podés quitarte el rol de administrador ni desactivar tu propio usuario.' }
     }
-    if (password && password.length < 8) return { ok: false, mensaje: 'La contraseña nueva debe tener al menos 8 caracteres.' }
+    if (password && password.length < CLAVE_MIN) return { ok: false, mensaje: `La contraseña nueva debe tener al menos ${CLAVE_MIN} caracteres.` }
 
     const admin = adminClient()
     if (d.legajo) {
@@ -78,7 +79,7 @@ export async function actualizarUsuario(prev, fd) {
 
     // Primero el acceso (correo, contraseña, bloqueo) y después el perfil, para no dejarlos desparejos
     const cambiosAuth = { email: d.email, email_confirm: true, ban_duration: activo ? 'none' : '87600h' }
-    if (password) cambiosAuth.password = password
+    if (password) cambiosAuth.password = claveSupabase(password)
     const { error: e2 } = await admin.auth.admin.updateUserById(id, cambiosAuth)
     if (e2) return { ok: false, mensaje: traducir(e2.message) }
 
