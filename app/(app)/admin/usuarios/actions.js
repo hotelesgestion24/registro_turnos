@@ -15,6 +15,8 @@ function leer(fd) {
     legajo: legajoTxt ? Number(legajoTxt) : null,
     rol,
     grupo: rol === 'empleado' && ['Conserje', 'Mucama'].includes(grupoTxt) ? grupoTxt : null,
+    // Solo tiene sentido para mucamas
+    tambien_conserje: rol === 'empleado' && grupoTxt === 'Mucama' && fd.get('tambien_conserje') === 'on',
     color: /^#[0-9a-fA-F]{6}$/.test(String(fd.get('color'))) ? String(fd.get('color')) : '#9CA3AF',
   }
 }
