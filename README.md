@@ -77,6 +77,10 @@ git push -u origin main
 | La página da error 500 o no deja ingresar | Faltan variables de entorno o tienen un nombre distinto | Revisá las tres variables en *Settings → Environment Variables* y hacé **Redeploy** |
 | "Tu cuenta no tiene un perfil activo" | Falta el paso de crear el perfil del administrador (SQL) | Ejecutá el `insert into perfiles` del Paso 2 con tu correo |
 
+## Contraseñas
+
+El mínimo es de **4 caracteres**. Supabase exige 6 por defecto, así que a las contraseñas de 4 o 5 caracteres la aplicación les agrega un sufijo interno antes de enviarlas (la persona nunca lo escribe). Las de 6 o más se envían tal cual, así que los usuarios existentes siguen funcionando. Podés personalizar el sufijo con la variable opcional `CLAVE_SUFIJO` (ver `.env.example`); definila antes de crear usuarios con contraseñas cortas y no la cambies después. Con contraseñas tan cortas conviene que los administradores usen una más larga.
+
 ## Cómo funciona
 
 | Pantalla | Quién | Qué hace |
