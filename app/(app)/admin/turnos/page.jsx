@@ -13,9 +13,15 @@ export default async function Turnos({ searchParams }) {
   const hotelId = Number(searchParams?.hotel) || hoteles?.[0]?.id
   const grupo = searchParams?.grupo === 'Mucama' ? 'Mucama' : 'Conserje'
 
+  // En la grilla de conserjes también aparecen las mucamas marcadas como "también conserje"
+  let consultaEmpleados = supabase.from('perfiles').select('id,legajo,alias,apellido_nombre,color,grupo').eq('rol', 'empleado').eq('activo', true)
+  consultaEmpleados = grupo === 'Conserje'
+    ? consultaEmpleados.or('grupo.eq.Conserje,and(grupo.eq.Mucama,tambien_conserje.eq.true)')
+    : consultaEmpleados.eq('grupo', grupo)
+
   const [{ data: codigos }, { data: empleados }, { data: base }, { data: efectos }] = await Promise.all([
     supabase.from('codigos_turno').select('*').eq('hotel_id', hotelId).in('grupo', [grupo, 'Ambos']).order('horas', { ascending: false }).order('codigo'),
-    supabase.from('perfiles').select('id,legajo,alias,apellido_nombre,color').eq('rol', 'empleado').eq('activo', true).eq('grupo', grupo).order('legajo'),
+    consultaEmpleados.order('legajo'),
     supabase.from('turnos').select('empleado_id,fecha,codigo').eq('hotel_id', hotelId).gte('fecha', mes.desde).lte('fecha', mes.hasta),
     supabase.from('efectos_cambio').select('empleado_id,fecha').eq('hotel_id', hotelId).gte('fecha', mes.desde).lte('fecha', mes.hasta),
   ])
