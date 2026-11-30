@@ -22,6 +22,12 @@ create table if not exists perfiles (
   creado timestamptz not null default now()
 );
 
+-- Mucamas que también cubren turnos como conserje (aparecen en la grilla de conserjes)
+alter table perfiles add column if not exists tambien_conserje boolean not null default false;
+alter table perfiles drop constraint if exists perfiles_tambien_conserje_chk;
+alter table perfiles add constraint perfiles_tambien_conserje_chk
+  check (not tambien_conserje or grupo = 'Mucama');
+
 create table if not exists codigos_turno (
   hotel_id smallint not null references hoteles(id),
   codigo text not null,
