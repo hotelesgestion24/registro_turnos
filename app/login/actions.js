@@ -1,6 +1,7 @@
 'use server'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { claveSupabase } from '@/lib/clave'
 
 export async function login(prev, formData) {
   const email = String(formData.get('email') || '').trim().toLowerCase()
@@ -8,7 +9,7 @@ export async function login(prev, formData) {
   if (!email || !password) return { ok: false, mensaje: 'Ingresá tu correo y tu contraseña.' }
 
   const supabase = createClient()
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password: claveSupabase(password) })
 
   if (error) {
     const msg = error.message || ''

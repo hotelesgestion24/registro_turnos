@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { getPerfil } from '@/lib/auth'
 import FormAction, { Enviar } from '@/components/FormAction'
+import InstalarApp from '@/components/InstalarApp'
 import { login, logout } from './actions'
 
 export const metadata = { title: 'Ingresar' }
@@ -37,6 +38,7 @@ export default async function LoginPage({ searchParams }) {
         <p className="mt-3 max-w-sm text-base text-white/80">
           Consultá tus turnos del mes, pedí cambios y mirá las nuevas asignaciones.
         </p>
+        <InstalarApp oscuro className="mt-6" />
         <div className="hidden md:block">
           <FranjaDelDia />
         </div>
