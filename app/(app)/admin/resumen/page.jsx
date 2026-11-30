@@ -13,9 +13,15 @@ export default async function Resumen({ searchParams }) {
   const hotelId = Number(searchParams?.hotel) || hoteles?.[0]?.id
   const grupo = searchParams?.grupo === 'Mucama' ? 'Mucama' : 'Conserje'
 
+  // En el resumen de conserjes también aparecen las mucamas marcadas como "también conserje"
+  let consultaEmpleados = supabase.from('perfiles').select('id,legajo,alias,apellido_nombre,color,grupo').eq('rol', 'empleado')
+  consultaEmpleados = grupo === 'Conserje'
+    ? consultaEmpleados.or('grupo.eq.Conserje,and(grupo.eq.Mucama,tambien_conserje.eq.true)')
+    : consultaEmpleados.eq('grupo', grupo)
+
   const [{ data: codigos }, { data: empleados }, { data: turnos }] = await Promise.all([
     supabase.from('codigos_turno').select('*').eq('hotel_id', hotelId),
-    supabase.from('perfiles').select('id,legajo,alias,apellido_nombre,color').eq('rol', 'empleado').eq('grupo', grupo).order('legajo'),
+    consultaEmpleados.order('legajo'),
     supabase.from('v_turnos').select('empleado_id,fecha,codigo,cambiado').eq('hotel_id', hotelId).gte('fecha', mes.desde).lte('fecha', mes.hasta),
   ])
 
@@ -33,6 +39,10 @@ export default async function Resumen({ searchParams }) {
     const e = emp[t.empleado_id]
     const c = t.codigo ? info[t.codigo] : null
     if (!e || !c || !(Number(c.horas) > 0) || !c.desde) return
+    // Cada grupo cuenta sus propios códigos. Una mucama que cubre como conserje cuenta solo con
+    // códigos de conserje: los compartidos ("Ambos") no distinguen si trabajó de mucama o de conserje.
+    const prestada = grupo === 'Conserje' && e.grupo === 'Mucama'
+    if (c.grupo !== grupo && !(c.grupo === 'Ambos' && !prestada)) return
     const ini = Math.floor(horaDe(c.desde))
     const fin = horaDe(c.desde) + Number(c.horas)
     for (let h = ini; h < fin; h++) {
