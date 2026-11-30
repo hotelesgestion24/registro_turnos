@@ -23,11 +23,11 @@ export default async function Cuenta() {
         <FormAction action={cambiarPassword} limpiar className="space-y-3">
           <div>
             <label htmlFor="nueva" className="etiqueta">Contraseña nueva</label>
-            <input id="nueva" name="nueva" type="password" autoComplete="new-password" minLength={8} required className="campo" />
+            <input id="nueva" name="nueva" type="password" autoComplete="new-password" minLength={4} required className="campo" />
           </div>
           <div>
             <label htmlFor="repetir" className="etiqueta">Repetir contraseña</label>
-            <input id="repetir" name="repetir" type="password" autoComplete="new-password" minLength={8} required className="campo" />
+            <input id="repetir" name="repetir" type="password" autoComplete="new-password" minLength={4} required className="campo" />
           </div>
           <Enviar>Guardar contraseña</Enviar>
         </FormAction>
