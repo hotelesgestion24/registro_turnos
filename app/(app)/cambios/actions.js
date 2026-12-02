@@ -71,12 +71,22 @@ export async function responderCambio(prev, fd) {
   return { ok: true, mensaje: 'Respuesta enviada.' }
 }
 
+// El empleado confirma o rechaza lo que le propone la empresa
+export async function responderPropuesta(prev, fd) {
+  const supabase = createClient()
+  const acepta = fd.get('respuesta') === 'si'
+  const { error } = await supabase.rpc('responder_propuesta', { p_id: Number(fd.get('id')), p_acepta: acepta })
+  if (error) return { ok: false, mensaje: 'No se pudo registrar tu respuesta.' }
+  refrescar()
+  return { ok: true, mensaje: acepta ? 'Confirmaste el cambio.' : 'Rechazaste la propuesta.' }
+}
+
 export async function retirarSolicitud(prev, fd) {
   const perfil = await getPerfil()
   if (!perfil) return { ok: false, mensaje: 'Tu sesión venció.' }
   const supabase = createClient()
   const { error } = await supabase
-    .from('cambios').delete().eq('id', Number(fd.get('id'))).eq('solicitante_id', perfil.id).eq('estado', 'solicitada')
+    .from('cambios').delete().eq('id', Number(fd.get('id'))).eq('solicitante_id', perfil.id).eq('estado', 'solicitada').in('modo', ['solicitud', 'con_reemplazante'])
   if (error) return { ok: false, mensaje: 'No se pudo retirar la solicitud.' }
   refrescar()
   return { ok: true, mensaje: 'Solicitud retirada.' }

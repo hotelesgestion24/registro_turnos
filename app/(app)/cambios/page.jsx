@@ -5,7 +5,7 @@ import { hoy } from '@/lib/turnos'
 import FormAction, { Enviar } from '@/components/FormAction'
 import TarjetaCambio from '@/components/TarjetaCambio'
 import SolicitudForm from './SolicitudForm'
-import { responderCambio, retirarSolicitud } from './actions'
+import { responderCambio, responderPropuesta, retirarSolicitud } from './actions'
 
 export const metadata = { title: 'Cambios de turno' }
 
@@ -25,7 +25,10 @@ export default async function Cambios() {
   const paraResponder = (cambios || []).filter(
     (c) => c.reemplazante_id === perfil.id && c.modo === 'con_reemplazante' && c.estado === 'solicitada' && c.reemplazante_acepta === null
   )
-  const mios = (cambios || []).filter((c) => c.solicitante_id === perfil.id)
+  const paraConfirmar = (cambios || []).filter(
+    (c) => c.solicitante_id === perfil.id && c.modo === 'empresa' && c.estado === 'solicitada' && c.solicitante_acepta === null
+  )
+  const mios = (cambios || []).filter((c) => c.solicitante_id === perfil.id && !paraConfirmar.includes(c))
   const comoReemplazante = (cambios || []).filter(
     (c) => c.reemplazante_id === perfil.id && !paraResponder.includes(c)
   )
@@ -33,6 +36,24 @@ export default async function Cambios() {
   return (
     <div className="space-y-10">
       <h1 className="text-2xl font-bold">Cambios de turno</h1>
+
+      {paraConfirmar.length ? (
+        <section aria-labelledby="confirmar">
+          <h2 id="confirmar" className="mb-1 text-xl font-bold">La empresa te propone un cambio</h2>
+          <p className="mb-3 text-sm text-suave">El cambio se aplica en tus turnos solo si lo confirmás.</p>
+          <ul className="space-y-3">
+            {paraConfirmar.map((c) => (
+              <TarjetaCambio key={c.id} c={c}>
+                <FormAction action={responderPropuesta} className="mt-3 flex flex-wrap gap-2">
+                  <input type="hidden" name="id" value={c.id} />
+                  <Enviar name="respuesta" value="si">Confirmar</Enviar>
+                  <Enviar name="respuesta" value="no" className="btn-peligro">Rechazar</Enviar>
+                </FormAction>
+              </TarjetaCambio>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {paraResponder.length ? (
         <section aria-labelledby="responder">
@@ -52,7 +73,7 @@ export default async function Cambios() {
       ) : null}
 
       <section aria-labelledby="nuevo">
-        <h2 id="nuevo" className="mb-3 text-xl font-bold">Pedir un cambio</h2>
+        <h2 id="nuevo" className="mb-3 text-xl font-bold">Solicitud de cambio</h2>
         {proximos?.length ? (
           <SolicitudForm turnos={proximos} companeros={companeros || []} codigos={codigos || []} hoteles={hoteles || []} grupo={perfil.grupo} />
         ) : (
@@ -66,7 +87,7 @@ export default async function Cambios() {
           <ul className="space-y-3">
             {mios.map((c) => (
               <TarjetaCambio key={c.id} c={c}>
-                {c.estado === 'solicitada' ? (
+                {c.estado === 'solicitada' && c.modo !== 'empresa' ? (
                   <FormAction action={retirarSolicitud} className="mt-3">
                     <input type="hidden" name="id" value={c.id} />
                     <Enviar className="btn-sec">Retirar solicitud</Enviar>
