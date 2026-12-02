@@ -8,6 +8,9 @@ export default function TarjetaCambio({ c, mostrarSolicitante = false, children 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-semibold">
           {TIPOS[c.tipo]} · {c.hotel}
+          {c.modo === 'empresa' ? (
+            <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-suave">Propuesta de la empresa</span>
+          ) : null}
         </p>
         <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${e.clase}`}>{e.texto}</span>
       </div>

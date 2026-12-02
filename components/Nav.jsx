@@ -6,6 +6,7 @@ import { logout } from '@/app/login/actions'
 const ADMIN = [
   ['/admin/turnos', 'Turnos'],
   ['/admin/resumen', 'Resumen'],
+  ['/admin/estructura', 'Estructura'],
   ['/admin/cambios', 'Cambios'],
   ['/admin/usuarios', 'Usuarios'],
   ['/cuenta', 'Cuenta'],
@@ -56,7 +57,7 @@ export default function Nav({ rol, nombre }) {
             key={href}
             href={href}
             aria-current={activo(href) ? 'page' : undefined}
-            className={`flex-1 py-3 text-center text-xs font-semibold ${
+            className={`flex-1 py-3 text-center ${items.length > 5 ? 'text-[11px]' : 'text-xs'} font-semibold ${
               activo(href) ? 'border-t-2 border-acento text-acento' : 'border-t-2 border-transparent text-suave'
             }`}
           >
