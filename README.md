@@ -98,13 +98,15 @@ Antes de publicar esta versión, ejecutá `supabase/parche_02_mucamas_conserje.s
 | Resumen | Administrador | Cobertura por hora y día; cada ID con el color de la persona |
 | Turnos | Administrador | Grilla mensual por hotel y grupo (igual que la planilla) |
 | Cambios | Administrador | Aprobar o rechazar solicitudes y cargar cambios directos |
-| Usuarios | Administrador | Alta, nivel de permiso, grupo, ID, color y activación |
+| Estructura | Administrador | Listado de empleados: hotel(es), activo o no, horas del mes por hotel y total; alta de empleados |
+| Usuarios | Administrador | Alta, nivel de permiso, grupo, hoteles, ID, color y activación |
 
-### Tres formas de registrar un cambio
+### Cuatro formas de registrar un cambio
 
 1. **Solicitud:** el empleado pide y decide el administrador.
 2. **Con reemplazante:** el empleado ya lo habló; el compañero debe aceptar y luego aprueba el administrador.
-3. **Directo:** lo carga el administrador y queda aceptado.
+3. **Propuesta de la empresa:** la carga la administración en *Solicitud de cambio*; el empleado afectado la ve en *Cambios* y debe **confirmarla o rechazarla**. Solo se aplica si la confirma (la administración puede anularla).
+4. **Directo:** lo carga la administración, ya acordado con el empleado, y queda aceptado.
 
 ### Reglas al aceptar un cambio (las mismas de la planilla)
 
@@ -118,6 +120,16 @@ Antes de publicar esta versión, ejecutá `supabase/parche_02_mucamas_conserje.s
 - Los permisos se aplican en la base de datos (RLS): un empleado no puede leer turnos ajenos aunque pidiera los datos directamente.
 - La clave `service_role` solo se usa en el servidor, para crear usuarios.
 - Los usuarios inactivos no pueden ingresar.
+
+## Hoteles por empleado, Estructura y descarga a Excel
+
+Cada empleado se asigna a uno o a los dos hoteles (en **Estructura** o en **Usuarios**). La carga de turnos y el Resumen muestran solo a quienes trabajan en el hotel elegido; si alguien ya tiene turnos cargados en un hotel, sigue apareciendo ahí aunque se le saque la asignación.
+
+**Estructura** muestra, para el mes elegido, las horas de cada persona por hotel, el total y los días trabajados (incluye los cambios aceptados).
+
+El botón **Descargar Excel del mes** (en *Turnos* y en *Estructura*) baja un archivo `.xlsx` con una hoja por hotel y grupo (igual que la planilla, con colores y asterisco en los turnos modificados), una hoja *Estructura* y una hoja *Cambios*. Sirve para controlar y como copia de seguridad.
+
+Antes de publicar esta versión, ejecutá `supabase/parche_03_hoteles_y_propuestas.sql` en el SQL Editor de Supabase. Opcional: `supabase/parche_04_turnos_extendidos.sql` reemplaza los códigos MT, TN y NM de conserjes por X1, X2 y X3.
 
 ## Actualizaciones de la base de datos
 
