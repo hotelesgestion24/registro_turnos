@@ -74,17 +74,22 @@ export default async function Turnos({ searchParams }) {
         </p>
       )}
 
-      <details className="panel p-4">
-        <summary className="cursor-pointer font-semibold">Códigos de turno de este hotel</summary>
+      <details className="panel p-4" open>
+        <summary className="cursor-pointer font-semibold">
+          Turnos de {(hoteles || []).find((h) => h.id === hotelId)?.nombre} · {grupo === 'Conserje' ? 'Conserjes' : 'Housekeeping'}
+        </summary>
         <ul className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-3">
           {(codigos || []).map((c) => (
             <li key={c.codigo}>
               <span className="inline-block min-w-10 font-bold">{c.codigo}</span>
               {c.descripcion}
-              {rangoTexto(c) ? <span className="text-suave"> · {rangoTexto(c)}</span> : null}
+              {rangoTexto(c) ? <span className="text-suave"> · {rangoTexto(c)} ({c.horas} hs)</span> : null}
             </li>
           ))}
         </ul>
+        <p className="mt-3 text-xs text-suave">
+          Se editan en <Link href="/admin/configuracion" className="font-semibold text-acento underline">Configuración</Link>.
+        </p>
       </details>
     </div>
   )

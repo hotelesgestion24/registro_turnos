@@ -9,7 +9,7 @@ export default function Grilla({ hotelId, grupo, mesClave, dias, empleados, codi
   const horasDe = useMemo(() => Object.fromEntries(codigos.map((c) => [c.codigo, Number(c.horas)])), [codigos])
   const grupoDeCodigo = useMemo(() => Object.fromEntries(codigos.map((c) => [c.codigo, c.grupo])), [codigos])
   const marcadas = useMemo(() => new Set(marcados), [marcados])
-  // Mucamas que cubren como conserje: para las 24 h solo cuentan los códigos propios de conserje
+  // Housekeeping que cubre como conserje: para las 24 h solo cuentan los códigos propios de conserje
   // (los compartidos, como M/T/N de Xpres, no permiten saber si trabajó de mucama o de conserje).
   const hayMucamas = grupo === 'Conserje' && empleados.some((e) => e.grupo === 'Mucama')
   const horasQueCuentan = (e, codigo) =>
@@ -79,7 +79,7 @@ export default function Grilla({ hotelId, grupo, mesClave, dias, empleados, codi
                       {e.legajo}
                     </span>
                     {e.alias || e.apellido_nombre}
-                    {grupo === 'Conserje' && e.grupo === 'Mucama' ? <span className="ml-1 text-[10px] font-normal text-suave">mucama</span> : null}
+                    {grupo === 'Conserje' && e.grupo === 'Mucama' ? <span className="ml-1 text-[10px] font-normal text-suave">housekeeping</span> : null}
                   </th>
                   {dias.map((d) => {
                     const f = fechaDia(mesClave, d)
@@ -134,7 +134,7 @@ export default function Grilla({ hotelId, grupo, mesClave, dias, empleados, codi
         <p className="text-sm text-suave">
           {grupo === 'Conserje' ? 'Fila "Horas del día": verde = 24 h cubiertas, amarillo = más de 24, rojo = menos de 24. ' : ''}
           Las celdas con borde grueso tienen un cambio de turno aceptado; se administran en Cambios.
-          {hayMucamas ? ' Las mucamas marcadas como «también conserje» cubren las 24 h solo con códigos propios de conserje.' : ''}
+          {hayMucamas ? ' Las personas de housekeeping marcadas como «también conserje» cubren las 24 h solo con códigos propios de conserje.' : ''}
         </p>
       </div>
     </FormAction>
