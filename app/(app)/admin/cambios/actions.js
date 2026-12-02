@@ -40,10 +40,13 @@ export async function resolverCambio(prev, fd) {
   }
 }
 
-// El administrador carga un cambio que queda aceptado
-export async function crearCambioDirecto(prev, fd) {
+// Solicitud de cambio cargada por la administración:
+//  * empresa: la empresa propone el cambio y el empleado debe confirmarlo
+//  * directo: ya está acordado y se aplica enseguida
+export async function cargarCambio(prev, fd) {
   try {
     const admin = await requireAdmin()
+    const origen = String(fd.get('origen') || '') === 'directo' ? 'directo' : 'empresa'
     const hotel_id = Number(fd.get('hotel_id'))
     const solicitante_id = String(fd.get('solicitante') || '')
     const fecha_origen = String(fd.get('fecha_origen') || '')
@@ -55,9 +58,10 @@ export async function crearCambioDirecto(prev, fd) {
 
     if (!hotel_id || !solicitante_id || !FECHA.test(fecha_origen)) return { ok: false, mensaje: 'Completá hotel, solicitante y fecha original.' }
     if (!TIPOS[tipo]) return { ok: false, mensaje: 'Elegí el tipo de cambio.' }
-    if (!reemplazante_id) return { ok: false, mensaje: 'Elegí al reemplazante.' }
-    if (reemplazante_id === solicitante_id) return { ok: false, mensaje: 'El reemplazante debe ser otra persona.' }
+    if (origen === 'directo' && !reemplazante_id) return { ok: false, mensaje: 'Elegí al reemplazante.' }
+    if (reemplazante_id && reemplazante_id === solicitante_id) return { ok: false, mensaje: 'El reemplazante debe ser otra persona.' }
     if (!FECHA.test(fecha_cambiado)) return { ok: false, mensaje: 'Indicá la fecha del turno cambiado.' }
+    if (origen === 'empresa' && !turno_cambiado) return { ok: false, mensaje: 'Indicá el turno nuevo que se le propone al empleado.' }
 
     const supabase = createClient()
     const { data: t } = await supabase
@@ -69,18 +73,21 @@ export async function crearCambioDirecto(prev, fd) {
       if (!c) return { ok: false, mensaje: 'Ese turno no existe en el hotel elegido.' }
     }
 
-    const { error } = await supabase.from('cambios').insert({
-      modo: 'directo', tipo, estado: 'aceptada', hotel_id,
+    const base = {
+      modo: origen, tipo, hotel_id,
       solicitante_id, fecha_origen, turno_origen: t.codigo,
-      reemplazante_id, fecha_cambiado, turno_cambiado, motivo,
-      resuelto_por: admin.id, resuelto_en: new Date().toISOString(),
-    })
+      reemplazante_id: reemplazante_id || null, fecha_cambiado, turno_cambiado, motivo,
+    }
+    const fila = origen === 'directo'
+      ? { ...base, estado: 'aceptada', resuelto_por: admin.id, resuelto_en: new Date().toISOString() }
+      : { ...base, estado: 'solicitada' }
+    const { error } = await supabase.from('cambios').insert(fila)
     if (error) {
       const claro = /^(El|La|Falta|Sin)/.test(error.message)
       return { ok: false, mensaje: claro ? error.message : 'No se pudo cargar el cambio. Revisá los datos.' }
     }
     refrescar()
-    return { ok: true, mensaje: 'Cambio cargado y aplicado.' }
+    return { ok: true, mensaje: origen === 'directo' ? 'Cambio cargado y aplicado.' : 'Solicitud enviada: el empleado la verá en Cambios y debe confirmarla.' }
   } catch (e) {
     return { ok: false, mensaje: e.message }
   }
