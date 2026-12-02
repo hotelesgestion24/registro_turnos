@@ -15,7 +15,7 @@ function leer(fd) {
     legajo: legajoTxt ? Number(legajoTxt) : null,
     rol,
     grupo: rol === 'empleado' && ['Conserje', 'Mucama'].includes(grupoTxt) ? grupoTxt : null,
-    // Solo tiene sentido para mucamas
+    // Solo tiene sentido para housekeeping
     tambien_conserje: rol === 'empleado' && grupoTxt === 'Mucama' && fd.get('tambien_conserje') === 'on',
     color: /^#[0-9a-fA-F]{6}$/.test(String(fd.get('color'))) ? String(fd.get('color')) : '#9CA3AF',
     // Hoteles donde trabaja (se guardan aparte, en empleado_hoteles)
@@ -34,7 +34,7 @@ async function guardarHoteles(admin, empleadoId, hoteles) {
 
 function validar(d) {
   if (!d.email || !d.apellido_nombre) return 'Completá el correo y el apellido y nombre.'
-  if (d.rol === 'empleado' && !d.grupo) return 'Elegí el grupo del empleado (conserje o mucama).'
+  if (d.rol === 'empleado' && !d.grupo) return 'Elegí el grupo del empleado (conserje o housekeeping).'
   if (d.rol === 'empleado' && (!d.legajo || d.legajo < 1)) return 'Indicá el ID del empleado (un número).'
   if (d.rol === 'empleado' && !d.hoteles.length) return 'Elegí al menos un hotel donde trabaja.'
   return null

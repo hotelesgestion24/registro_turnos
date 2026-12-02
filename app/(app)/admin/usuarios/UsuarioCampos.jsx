@@ -27,7 +27,7 @@ export default function UsuarioCampos({ u, color, prefijo, hoteles = [], asignad
         <select id={id('gru')} name="grupo" defaultValue={u?.grupo || ''} className="campo">
           <option value="">Sin grupo</option>
           <option value="Conserje">Conserje</option>
-          <option value="Mucama">Mucama</option>
+          <option value="Mucama">Housekeeping</option>
         </select>
       </div>
       <fieldset className="sm:col-span-2">
@@ -43,7 +43,7 @@ export default function UsuarioCampos({ u, color, prefijo, hoteles = [], asignad
       </fieldset>
       <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2">
         <input type="checkbox" name="tambien_conserje" defaultChecked={!!u?.tambien_conserje} className="h-5 w-5" />
-        Mucama que también cubre turnos como conserje (aparece en la grilla de conserjes)
+        Housekeeping que también cubre turnos como conserje (aparece en la grilla de conserjes)
       </label>
       <div>
         <label htmlFor={id('leg')} className="etiqueta">ID del empleado</label>
