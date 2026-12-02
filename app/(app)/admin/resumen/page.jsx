@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { contraste, diaSemana, fechaDia, horaDe, mapaCodigos, parseMes, DIAS_SEMANA } from '@/lib/turnos'
 import Filtros from '@/components/Filtros'
+import { idsAsignados, traerTodo } from '@/lib/consultas'
 
 export const metadata = { title: 'Resumen' }
 
@@ -19,11 +20,21 @@ export default async function Resumen({ searchParams }) {
     ? consultaEmpleados.or('grupo.eq.Conserje,and(grupo.eq.Mucama,tambien_conserje.eq.true)')
     : consultaEmpleados.eq('grupo', grupo)
 
-  const [{ data: codigos }, { data: empleados }, { data: turnos }] = await Promise.all([
+  const [{ data: codigos }, { data: empleados }, turnos, asignados] = await Promise.all([
     supabase.from('codigos_turno').select('*').eq('hotel_id', hotelId),
     consultaEmpleados.order('legajo'),
-    supabase.from('v_turnos').select('empleado_id,fecha,codigo,cambiado').eq('hotel_id', hotelId).gte('fecha', mes.desde).lte('fecha', mes.hasta),
+    traerTodo(() =>
+      supabase.from('v_turnos').select('empleado_id,fecha,codigo,cambiado').eq('hotel_id', hotelId).gte('fecha', mes.desde).lte('fecha', mes.hasta)
+        .order('empleado_id').order('fecha')
+    ),
+    idsAsignados(supabase, hotelId),
   ])
+
+  // Las referencias muestran solo a quienes trabajan en este hotel (o tienen turnos en el mes)
+  const conTurnos = new Set(turnos.map((t) => t.empleado_id))
+  const visibles = asignados
+    ? (empleados || []).filter((e) => asignados.includes(e.id) || conTurnos.has(e.id))
+    : empleados || []
 
   const info = Object.fromEntries((codigos || []).map((c) => [c.codigo, c]))
   const emp = Object.fromEntries((empleados || []).map((e) => [e.id, e]))
@@ -35,7 +46,7 @@ export default async function Resumen({ searchParams }) {
 
   // matriz[fecha][hora] = [{ legajo, color, cambiado }]
   const matriz = {}
-  ;(turnos || []).forEach((t) => {
+  turnos.forEach((t) => {
     const e = emp[t.empleado_id]
     const c = t.codigo ? info[t.codigo] : null
     if (!e || !c || !(Number(c.horas) > 0) || !c.desde) return
@@ -52,7 +63,7 @@ export default async function Resumen({ searchParams }) {
   })
 
   const dias = Array.from({ length: mes.dias }, (_, i) => i + 1)
-  const hayCambios = (turnos || []).some((t) => t.cambiado)
+  const hayCambios = turnos.some((t) => t.cambiado)
 
   return (
     <div className="space-y-5">
@@ -125,7 +136,7 @@ export default async function Resumen({ searchParams }) {
       <section aria-labelledby="refs">
         <h2 id="refs" className="mb-2 text-sm font-semibold">Referencias</h2>
         <ul className="flex flex-wrap gap-2 text-xs">
-          {(empleados || []).map((e) => (
+          {visibles.map((e) => (
             <li key={e.id} className="flex items-center gap-1.5 rounded-full border border-linea bg-white py-1 pl-1 pr-3">
               <span style={{ background: e.color, color: contraste(e.color) }} className="inline-flex min-w-[1.6rem] items-center justify-center rounded-full px-1.5 py-0.5 font-semibold">
                 {e.legajo}
