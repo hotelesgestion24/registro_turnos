@@ -4,7 +4,7 @@ import { getPerfil } from '@/lib/auth'
 import { traerTodo } from '@/lib/consultas'
 import { calcularHoras, funcionTexto, totalHoras } from '@/lib/estructura'
 import { MODOS, TIPOS, ESTADOS } from '@/lib/cambios'
-import { DIAS_SEMANA, contraste, diaSemana, estiloCodigo, fechaDia, fechaLarga, mapaCodigos, parseMes } from '@/lib/turnos'
+import { DIAS_SEMANA, contraste, diaSemana, estiloCodigo, fechaDia, fechaLarga, horaDe, mapaCodigos, parseMes } from '@/lib/turnos'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -18,6 +18,8 @@ const borde = (estilo, color = 'FFD9DEE7') => ({
   right: { style: estilo, color: { argb: color } },
 })
 const nombreHoja = (t) => t.replace(/[\\/?*[\]:]/g, '-').slice(0, 31)
+const NOMBRE_GRUPO = { Conserje: 'Conserjes', Mucama: 'Housekeeping' }
+const p2 = (n) => String(n).padStart(2, '0')
 
 function encabezado(fila) {
   fila.font = { bold: true }
@@ -67,6 +69,7 @@ export async function GET(request) {
   wb.creator = 'Turnos'
   wb.created = new Date()
   const dias = Array.from({ length: mes.dias }, (_, i) => i + 1)
+  const resumenes = []
 
   // ---------- Una hoja por hotel y grupo, igual que la planilla ----------
   for (const h of lista) {
@@ -80,9 +83,10 @@ export async function GET(request) {
         return !conHoteles || hotelesDe[e.id]?.has(h.id) || tiene
       })
       if (!del.length) continue
+      resumenes.push({ h, grupo, del, mapa })
 
-      const ws = wb.addWorksheet(nombreHoja(`${h.nombre} - ${grupo === 'Conserje' ? 'Conserjes' : 'Mucamas'}`))
-      ws.addRow([`${h.nombre} · ${grupo === 'Conserje' ? 'Conserjes' : 'Mucamas'} · ${mes.titulo}`]).font = { bold: true, size: 13 }
+      const ws = wb.addWorksheet(nombreHoja(`${h.nombre} - ${NOMBRE_GRUPO[grupo]}`))
+      ws.addRow([`${h.nombre} · ${NOMBRE_GRUPO[grupo]} · ${mes.titulo}`]).font = { bold: true, size: 13 }
       const cab = ws.addRow(['ID', 'Empleado', ...dias.map((d) => `${d}\n${DIAS_SEMANA[diaSemana(fechaDia(mes.clave, d))]}`), 'Horas'])
       cab.height = 32
       encabezado(cab)
@@ -104,7 +108,7 @@ export async function GET(request) {
           }
           return t ? `${t.codigo}${t.cambiado ? '*' : ''}` : ''
         })
-        const fila = ws.addRow([e.legajo ?? '', `${e.apellido_nombre}${grupo === 'Conserje' && e.grupo === 'Mucama' ? ' (mucama)' : ''}${e.activo ? '' : ' (inactivo)'}`, ...celdas, total])
+        const fila = ws.addRow([e.legajo ?? '', `${e.apellido_nombre}${grupo === 'Conserje' && e.grupo === 'Mucama' ? ' (housekeeping)' : ''}${e.activo ? '' : ' (inactivo)'}`, ...celdas, total])
         const idCelda = fila.getCell(1)
         idCelda.fill = relleno(e.color)
         idCelda.font = { bold: true, color: { argb: argb(contraste(e.color)) } }
@@ -141,6 +145,77 @@ export async function GET(request) {
       ws.addRow([])
       ws.addRow(['', 'Un asterisco (*) y el borde grueso marcan un turno modificado por un cambio aceptado.'])
     }
+  }
+
+  // ---------- Resumen de cobertura: quién cubre cada hora de cada día (igual que la solapa Resumen) ----------
+  for (const { h, grupo, del, mapa } of resumenes) {
+    const cods = (codigos || []).filter((c) => c.hotel_id === h.id)
+    const trabajan = cods.filter((c) => Number(c.horas) > 0 && c.desde)
+    const inicio = trabajan.length ? Math.min(...trabajan.map((c) => Math.floor(horaDe(c.desde)))) : 7
+    const fin = trabajan.length ? Math.max(...trabajan.map((c) => horaDe(c.desde) + Number(c.horas))) : inicio + 24
+    const cantHoras = Math.max(24, Math.ceil(fin) - inicio)
+
+    // matriz[fecha][hora] = [{ legajo, color, cambiado }]
+    const matriz = {}
+    del.forEach((e) => {
+      dias.forEach((d) => {
+        const f = fechaDia(mes.clave, d)
+        const t = mapa[`${e.id}|${f}`]
+        const c = t ? info[`${h.id}|${t.codigo}`] : null
+        if (!c || !(Number(c.horas) > 0) || !c.desde) return
+        // Igual que en la pantalla: una persona de housekeeping que cubre como conserje cuenta solo con códigos de conserje
+        const prestada = grupo === 'Conserje' && e.grupo === 'Mucama'
+        if (c.grupo !== grupo && !(c.grupo === 'Ambos' && !prestada)) return
+        const ini = Math.floor(horaDe(c.desde))
+        const hasta = horaDe(c.desde) + Number(c.horas)
+        for (let hr = ini; hr < hasta; hr++) {
+          if (hr < inicio || hr >= inicio + cantHoras) continue
+          ;((matriz[f] ||= {})[hr] ||= []).push({ legajo: e.legajo, color: e.color, cambiado: t.cambiado })
+        }
+      })
+    })
+
+    const wr = wb.addWorksheet(nombreHoja(`Res. ${h.nombre} - ${NOMBRE_GRUPO[grupo]}`))
+    wr.addRow([`Resumen de cobertura · ${h.nombre} · ${NOMBRE_GRUPO[grupo]} · ${mes.titulo}`]).font = { bold: true, size: 13 }
+    const cabR = wr.addRow(['Hora', ...dias.map((d) => `${d}\n${DIAS_SEMANA[diaSemana(fechaDia(mes.clave, d))]}`)])
+    cabR.height = 32
+    encabezado(cabR)
+    for (let i = 0; i < cantHoras; i++) {
+      const hr = inicio + i
+      const fila = wr.addRow([`${p2(hr % 24)}:00${hr >= 24 ? ' +1' : ''}`, ...dias.map(() => '')])
+      fila.getCell(1).font = { bold: true }
+      dias.forEach((d, j) => {
+        const lista = (matriz[fechaDia(mes.clave, d)]?.[hr] || []).slice().sort((a, b) => a.legajo - b.legajo)
+        const c = fila.getCell(2 + j)
+        c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }
+        c.border = borde('thin')
+        if (!lista.length) {
+          if (grupo === 'Conserje') c.fill = relleno('#FFE4E6')
+          return
+        }
+        c.value = lista.map((x) => `${x.legajo}${x.cambiado ? '*' : ''}`).join(' ')
+        c.font = { bold: true, size: 10 }
+        if (lista.length === 1) {
+          c.fill = relleno(lista[0].color)
+          c.font = { bold: true, size: 10, color: { argb: argb(contraste(lista[0].color)) } }
+        } else {
+          c.fill = relleno('#E8ECF3')
+        }
+      })
+    }
+    wr.getColumn(1).width = 9
+    dias.forEach((_, j) => { wr.getColumn(2 + j).width = 6 })
+    wr.views = [{ state: 'frozen', xSplit: 1, ySplit: 2 }]
+    wr.addRow([])
+    wr.addRow(['Referencias (ID – nombre)']).font = { bold: true }
+    del.forEach((e) => {
+      const fr = wr.addRow([e.legajo ?? '', e.alias || e.apellido_nombre])
+      fr.getCell(1).fill = relleno(e.color)
+      fr.getCell(1).font = { bold: true, color: { argb: argb(contraste(e.color)) } }
+      fr.getCell(1).alignment = { horizontal: 'center' }
+    })
+    wr.addRow([])
+    wr.addRow(['Cada número es el ID de quien cubre esa hora. Un asterisco (*) marca un turno modificado por un cambio aceptado.' + (grupo === 'Conserje' ? ' Las horas sin conserje van en rojo claro.' : '')])
   }
 
   // ---------- Estructura: todas las personas y sus horas del mes ----------
