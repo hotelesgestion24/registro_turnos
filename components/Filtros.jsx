@@ -1,5 +1,5 @@
 // Filtros por URL (hotel, grupo, mes). Es un formulario GET: no necesita JavaScript.
-export default function Filtros({ hoteles, hotelId, grupo, mes }) {
+export default function Filtros({ hoteles, hotelId, grupo, mes, sinMes = false }) {
   return (
     <form method="get" className="flex flex-wrap items-end gap-3">
       <div>
@@ -14,13 +14,15 @@ export default function Filtros({ hoteles, hotelId, grupo, mes }) {
         <label htmlFor="f-grupo" className="etiqueta">Grupo</label>
         <select id="f-grupo" name="grupo" defaultValue={grupo} className="campo">
           <option value="Conserje">Conserjes</option>
-          <option value="Mucama">Mucamas</option>
+          <option value="Mucama">Housekeeping</option>
         </select>
       </div>
-      <div>
-        <label htmlFor="f-mes" className="etiqueta">Mes</label>
-        <input id="f-mes" type="month" name="mes" defaultValue={mes} className="campo" />
-      </div>
+      {sinMes ? null : (
+        <div>
+          <label htmlFor="f-mes" className="etiqueta">Mes</label>
+          <input id="f-mes" type="month" name="mes" defaultValue={mes} className="campo" />
+        </div>
+      )}
       <button className="btn">Ver</button>
     </form>
   )
