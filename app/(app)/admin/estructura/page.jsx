@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { requirePerfil } from '@/lib/auth'
 import { traerTodo } from '@/lib/consultas'
-import { calcularHoras, fmtHoras, funcionTexto, totalHoras } from '@/lib/estructura'
+import { FUNCIONES, calcularHoras, fmtHoras, totalHoras, valorFuncion } from '@/lib/estructura'
 import { PALETA, contraste, parseMes } from '@/lib/turnos'
 import FormAction, { Enviar } from '@/components/FormAction'
 import UsuarioCampos from '../usuarios/UsuarioCampos'
@@ -78,7 +78,7 @@ export default async function Estructura({ searchParams }) {
           <select id="e-grupo" name="grupo" defaultValue={grupoSel} className="campo">
             <option value="">Todos</option>
             <option value="Conserje">Conserjes</option>
-            <option value="Mucama">Mucamas</option>
+            <option value="Mucama">Housekeeping</option>
           </select>
         </div>
         <div>
@@ -107,9 +107,13 @@ export default async function Estructura({ searchParams }) {
                 <tr className="text-left">
                   <th className="sticky left-0 top-0 z-20 border-b border-r border-linea bg-white px-3 py-2">Empleado</th>
                   <th className="sticky top-0 z-10 border-b border-linea bg-white px-3 py-2">Función</th>
-                  {conHoteles ? (
-                    <th className="sticky top-0 z-10 border-b border-linea bg-white px-3 py-2">Hoteles</th>
-                  ) : null}
+                  {conHoteles
+                    ? lista.map((h) => (
+                        <th key={`ch-${h.id}`} className="sticky top-0 z-10 border-b border-linea bg-white px-3 py-2 text-center" title={`Tildar si trabaja en ${h.nombre}`}>
+                          {h.nombre}
+                        </th>
+                      ))
+                    : null}
                   <th className="sticky top-0 z-10 border-b border-linea bg-white px-3 py-2 text-center">Activo</th>
                   {lista.map((h) => (
                     <th key={h.id} className="sticky top-0 z-10 border-b border-linea bg-white px-3 py-2 text-right">Hs {h.nombre}</th>
@@ -131,25 +135,30 @@ export default async function Estructura({ searchParams }) {
                       {p.apellido_nombre}
                       {p.alias ? <span className="ml-1 text-xs font-normal text-suave">({p.alias})</span> : null}
                     </th>
-                    <td className="border-b border-linea px-3 py-2">{funcionTexto(p)}</td>
-                    {conHoteles ? (
-                      <td className="border-b border-linea px-3 py-2">
-                        <div className="flex flex-wrap gap-x-4 gap-y-1">
-                          {lista.map((h) => (
-                            <label key={h.id} className="flex items-center gap-1.5 whitespace-nowrap">
-                              <input
-                                type="checkbox"
-                                name={`hotel_${p.id}_${h.id}`}
-                                defaultChecked={hotelesDe[p.id]?.has(h.id) ?? false}
-                                aria-label={`${p.apellido_nombre}: ${h.nombre}`}
-                                className="h-4 w-4"
-                              />
-                              {h.nombre}
-                            </label>
-                          ))}
-                        </div>
-                      </td>
-                    ) : null}
+                    <td className="border-b border-linea px-3 py-2">
+                      <select
+                        name={`funcion_${p.id}`}
+                        defaultValue={valorFuncion(p)}
+                        aria-label={`${p.apellido_nombre}: función`}
+                        className="campo min-w-[11rem] py-1.5"
+                      >
+                        {!p.grupo ? <option value="">Sin función</option> : null}
+                        {FUNCIONES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+                      </select>
+                    </td>
+                    {conHoteles
+                      ? lista.map((h) => (
+                          <td key={`c-${p.id}-${h.id}`} className="border-b border-linea px-3 py-2 text-center">
+                            <input
+                              type="checkbox"
+                              name={`hotel_${p.id}_${h.id}`}
+                              defaultChecked={hotelesDe[p.id]?.has(h.id) ?? false}
+                              aria-label={`${p.apellido_nombre}: ${h.nombre}`}
+                              className="h-5 w-5"
+                            />
+                          </td>
+                        ))
+                      : null}
                     <td className="border-b border-linea px-3 py-2 text-center">
                       <input
                         type="checkbox"
@@ -173,7 +182,7 @@ export default async function Estructura({ searchParams }) {
                 <tr className="font-semibold">
                   <th className="sticky bottom-0 left-0 z-20 border-r border-t border-linea bg-white px-3 py-2 text-left">Total ({filas.length})</th>
                   <td className="sticky bottom-0 z-10 border-t border-linea bg-white" />
-                  {conHoteles ? <td className="sticky bottom-0 z-10 border-t border-linea bg-white" /> : null}
+                  {conHoteles ? lista.map((h) => <td key={`pf-${h.id}`} className="sticky bottom-0 z-10 border-t border-linea bg-white" />) : null}
                   <td className="sticky bottom-0 z-10 border-t border-linea bg-white" />
                   {lista.map((h) => (
                     <td key={h.id} className="sticky bottom-0 z-10 border-t border-linea bg-white px-3 py-2 text-right tabular-nums">{fmtHoras(totalPorHotel[h.id])}</td>
@@ -186,7 +195,7 @@ export default async function Estructura({ searchParams }) {
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Enviar>Guardar hoteles y estado</Enviar>
+            <Enviar>Guardar función, hoteles y estado</Enviar>
             <p className="text-sm text-suave">
               Las horas son las del mes de {mes.titulo} e incluyen los cambios aceptados. Quien está inactivo no puede ingresar
               y no aparece en la carga de turnos. Quien no tiene ningún hotel tampoco aparece en la carga.
