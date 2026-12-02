@@ -1,9 +1,9 @@
 # Turnos
 
-Aplicación web instalable (PWA) para cargar y consultar turnos de conserjes y mucamas.
+Aplicación web instalable (PWA) para cargar y consultar turnos de conserjes y housekeeping.
 
 - **Administradores:** cargan la programación mensual, ven el Resumen de cobertura, resuelven cambios de turno y dan de alta usuarios.
-- **Empleados (conserjes y mucamas):** ven solo sus turnos, piden cambios y ven las nuevas asignaciones.
+- **Empleados (conserjes y housekeeping):** ven solo sus turnos, piden cambios y ven las nuevas asignaciones.
 - **Tecnología:** Next.js 14 (App Router) · Supabase (base de datos + login) · GitHub · Vercel.
 
 ## 1. Supabase (una sola vez)
@@ -81,11 +81,11 @@ git push -u origin main
 
 El mínimo es de **4 caracteres**. Supabase exige 6 por defecto, así que a las contraseñas de 4 o 5 caracteres la aplicación les agrega un sufijo interno antes de enviarlas (la persona nunca lo escribe). Las de 6 o más se envían tal cual, así que los usuarios existentes siguen funcionando. Podés personalizar el sufijo con la variable opcional `CLAVE_SUFIJO` (ver `.env.example`); definila antes de crear usuarios con contraseñas cortas y no la cambies después. Con contraseñas tan cortas conviene que los administradores usen una más larga.
 
-## Mucamas que también cubren como conserje
+## Housekeeping que también cubre como conserje
 
-En **Usuarios**, a una mucama se le puede tildar «Mucama que también cubre turnos como conserje». Esa mucama aparece además en la grilla y en el resumen de **Conserjes** (con la etiqueta «mucama»), y ahí se le cargan los turnos de conserje (por ejemplo, la noche). Cada persona tiene un solo turno por día: si cubre como conserje, ese día no figura como mucama.
+En **Usuarios**, a una persona de housekeeping se le puede tildar «Housekeeping que también cubre turnos como conserje». Esa persona aparece además en la grilla y en el resumen de **Conserjes** (con la etiqueta «housekeeping»), y ahí se le cargan los turnos de conserje (por ejemplo, la noche). Cada persona tiene un solo turno por día: si cubre como conserje, ese día no figura como housekeeping.
 
-Para la cobertura de 24 h solo cuentan los códigos propios de conserje; los compartidos (por ejemplo M/T/N de Xpres) no permiten saber si trabajó de mucama o de conserje, así que no suman. Si hace falta, se puede crear un código de conserje propio para ese caso en la tabla `codigos_turno`.
+Para la cobertura de 24 h solo cuentan los códigos propios de conserje; los compartidos (por ejemplo M/T/N de Xpres) no permiten saber si trabajó de housekeeping o de conserje, así que no suman. Si hace falta, se puede crear un código de conserje propio para ese caso en la tabla `codigos_turno`.
 
 Antes de publicar esta versión, ejecutá `supabase/parche_02_mucamas_conserje.sql` en el SQL Editor de Supabase (el `schema.sql` ya lo incluye para instalaciones nuevas).
 
@@ -138,3 +138,11 @@ Si ya ejecutaste una versión anterior de `supabase/schema.sql`, ejecutá tambi�
 ## Códigos de turno
 
 Se cargan desde `supabase/schema.sql` (tabla `codigos_turno`). Para agregar o cambiar uno, editá esa tabla desde Supabase (*Table Editor*).
+
+## Configuración de turnos
+
+La solapa **Configuración** (solo administradores) muestra, por hotel y grupo, los turnos disponibles: código, descripción, grupo, hora de entrada y horas. Se pueden editar, agregar y (si todavía no se usaron) borrar. Esos mismos turnos son los que aparecen desplegados en **Turnos** al elegir hotel y grupo. Para completar los turnos de la planilla y dejar a Zalazar Miguel solo como housekeeping, ejecutá `supabase/parche_05_configuracion_y_zalazar.sql`.
+
+En **Estructura** se edita la función de cada persona (conserje, housekeeping, o housekeeping y conserje) y se tilda en qué hoteles trabaja. En Turnos solo aparecen las personas del hotel y grupo elegidos.
+
+El Excel descargable incluye, además de una hoja por hotel y grupo, las hojas **Res.** (resumen de cobertura por hora, una por hotel y grupo), **Estructura** y **Cambios**.
