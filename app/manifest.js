@@ -2,7 +2,7 @@ export default function manifest() {
   return {
     name: 'Turnos',
     short_name: 'Turnos',
-    description: 'Consulta y gestión de turnos de conserjes y mucamas.',
+    description: 'Consulta y gestión de turnos de conserjes y housekeeping.',
     start_url: '/',
     scope: '/',
     display: 'standalone',

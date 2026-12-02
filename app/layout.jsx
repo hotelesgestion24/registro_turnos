@@ -6,7 +6,7 @@ const fuente = Public_Sans({ subsets: ['latin'], variable: '--font-sans', displa
 
 export const metadata = {
   title: { default: 'Turnos', template: '%s · Turnos' },
-  description: 'Consulta y gestión de turnos de conserjes y mucamas.',
+  description: 'Consulta y gestión de turnos de conserjes y housekeeping.',
   applicationName: 'Turnos',
   appleWebApp: { capable: true, title: 'Turnos', statusBarStyle: 'default' },
   icons: { icon: '/icons/icon-192.png', apple: '/icons/apple-touch-icon.png' },
