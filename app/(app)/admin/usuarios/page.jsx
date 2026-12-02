@@ -10,8 +10,16 @@ export const metadata = { title: 'Usuarios' }
 export default async function Usuarios() {
   const yo = await requirePerfil()
   const supabase = createClient()
-  const { data: usuarios } = await supabase
-    .from('perfiles').select('*').order('legajo', { ascending: true, nullsFirst: false })
+  const [{ data: usuarios }, { data: hoteles }, { data: asig }] = await Promise.all([
+    supabase.from('perfiles').select('*').order('legajo', { ascending: true, nullsFirst: false }),
+    supabase.from('hoteles').select('*').order('id'),
+    supabase.from('empleado_hoteles').select('empleado_id,hotel_id'),
+  ])
+  const asignados = {}
+  ;(asig || []).forEach((a) => {
+    ;(asignados[a.empleado_id] ||= []).push(a.hotel_id)
+  })
+  const nombreHotel = Object.fromEntries((hoteles || []).map((h) => [h.id, h.nombre]))
   const sugerido = PALETA[(usuarios?.length || 0) % PALETA.length]
 
   return (
@@ -21,7 +29,7 @@ export default async function Usuarios() {
       <details className="panel p-4" open={!usuarios?.length}>
         <summary className="cursor-pointer font-semibold">Alta de usuario</summary>
         <FormAction action={crearUsuario} limpiar className="mt-4 grid gap-4 sm:grid-cols-2">
-          <UsuarioCampos color={sugerido} prefijo="nuevo" />
+          <UsuarioCampos color={sugerido} prefijo="nuevo" hoteles={hoteles || []} />
           <div>
             <label htmlFor="nuevo-pass" className="etiqueta">Contraseña inicial</label>
             <input id="nuevo-pass" name="password" type="password" minLength={4} required autoComplete="new-password" className="campo" />
@@ -47,13 +55,14 @@ export default async function Usuarios() {
                   </span>
                   <span className="font-semibold">{u.apellido_nombre}</span>
                   <span className="text-sm text-suave">
-                    {u.rol === 'admin' ? 'Administrador' : u.grupo}{u.tambien_conserje ? ' (también conserje)' : ''} · {u.email}
+                    {u.rol === 'admin' ? 'Administrador' : u.grupo}{u.tambien_conserje ? ' (también conserje)' : ''}
+                    {u.rol === 'empleado' && asignados[u.id]?.length ? ` · ${asignados[u.id].map((h) => nombreHotel[h]).join(' y ')}` : ''} · {u.email}
                   </span>
                   {!u.activo ? <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-900">Inactivo</span> : null}
                 </summary>
                 <FormAction action={actualizarUsuario} className="grid gap-4 border-t border-linea p-4 sm:grid-cols-2">
                   <input type="hidden" name="id" value={u.id} />
-                  <UsuarioCampos u={u} color={sugerido} prefijo={`u${u.id.slice(0, 8)}`} />
+                  <UsuarioCampos u={u} color={sugerido} prefijo={`u${u.id.slice(0, 8)}`} hoteles={hoteles || []} asignados={asignados[u.id] || []} />
                   <div>
                     <label htmlFor={`p${u.id}`} className="etiqueta">Contraseña nueva (dejar vacío para no cambiarla)</label>
                     <input id={`p${u.id}`} name="password" type="password" minLength={4} autoComplete="new-password" className="campo" />

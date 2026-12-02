@@ -1,5 +1,5 @@
 // Campos comunes del alta y la edición de usuarios
-export default function UsuarioCampos({ u, color, prefijo }) {
+export default function UsuarioCampos({ u, color, prefijo, hoteles = [], asignados = [] }) {
   const id = (n) => `${prefijo}-${n}`
   return (
     <>
@@ -30,6 +30,17 @@ export default function UsuarioCampos({ u, color, prefijo }) {
           <option value="Mucama">Mucama</option>
         </select>
       </div>
+      <fieldset className="sm:col-span-2">
+        <legend className="etiqueta">Hoteles donde trabaja (empleados)</legend>
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          {hoteles.map((h) => (
+            <label key={h.id} className="flex items-center gap-2 text-sm font-medium">
+              <input type="checkbox" name="hoteles" value={h.id} defaultChecked={asignados.includes(h.id)} className="h-5 w-5" />
+              {h.nombre}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2">
         <input type="checkbox" name="tambien_conserje" defaultChecked={!!u?.tambien_conserje} className="h-5 w-5" />
         Mucama que también cubre turnos como conserje (aparece en la grilla de conserjes)

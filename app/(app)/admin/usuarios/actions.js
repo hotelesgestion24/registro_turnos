@@ -18,14 +18,32 @@ function leer(fd) {
     // Solo tiene sentido para mucamas
     tambien_conserje: rol === 'empleado' && grupoTxt === 'Mucama' && fd.get('tambien_conserje') === 'on',
     color: /^#[0-9a-fA-F]{6}$/.test(String(fd.get('color'))) ? String(fd.get('color')) : '#9CA3AF',
+    // Hoteles donde trabaja (se guardan aparte, en empleado_hoteles)
+    hoteles: rol === 'empleado' ? fd.getAll('hoteles').map(Number).filter((n) => Number.isInteger(n) && n > 0) : [],
   }
+}
+
+// Reemplaza los hoteles asignados a una persona
+async function guardarHoteles(admin, empleadoId, hoteles) {
+  const { error } = await admin.from('empleado_hoteles').delete().eq('empleado_id', empleadoId)
+  if (error) return error
+  if (!hoteles.length) return null
+  const { error: e2 } = await admin.from('empleado_hoteles').insert(hoteles.map((hotel_id) => ({ empleado_id: empleadoId, hotel_id })))
+  return e2 || null
 }
 
 function validar(d) {
   if (!d.email || !d.apellido_nombre) return 'Completá el correo y el apellido y nombre.'
   if (d.rol === 'empleado' && !d.grupo) return 'Elegí el grupo del empleado (conserje o mucama).'
   if (d.rol === 'empleado' && (!d.legajo || d.legajo < 1)) return 'Indicá el ID del empleado (un número).'
+  if (d.rol === 'empleado' && !d.hoteles.length) return 'Elegí al menos un hotel donde trabaja.'
   return null
+}
+
+function refrescar() {
+  revalidatePath('/admin/usuarios')
+  revalidatePath('/admin/estructura')
+  revalidatePath('/admin/turnos')
 }
 
 function traducir(msg = '') {
@@ -37,9 +55,9 @@ function traducir(msg = '') {
 export async function crearUsuario(prev, fd) {
   try {
     await requireAdmin()
-    const d = leer(fd)
+    const { hoteles, ...d } = leer(fd)
     const password = String(fd.get('password') || '')
-    const falta = validar(d)
+    const falta = validar({ ...d, hoteles })
     if (falta) return { ok: false, mensaje: falta }
     if (password.length < CLAVE_MIN) return { ok: false, mensaje: `La contraseña inicial debe tener al menos ${CLAVE_MIN} caracteres.` }
 
@@ -52,7 +70,12 @@ export async function crearUsuario(prev, fd) {
       await admin.auth.admin.deleteUser(data.user.id)
       return { ok: false, mensaje: e2.code === '23505' ? 'Ya hay otro empleado con ese ID.' : 'No se pudo crear el perfil.' }
     }
-    revalidatePath('/admin/usuarios')
+    const eh = await guardarHoteles(admin, data.user.id, hoteles)
+    if (eh) {
+      await admin.auth.admin.deleteUser(data.user.id)
+      return { ok: false, mensaje: 'No se pudieron guardar los hoteles. ¿Ejecutaste el parche 03 en Supabase?' }
+    }
+    refrescar()
     return { ok: true, mensaje: 'Usuario creado. Pasale el correo y la contraseña inicial.' }
   } catch (e) {
     return { ok: false, mensaje: e.message }
@@ -63,10 +86,10 @@ export async function actualizarUsuario(prev, fd) {
   try {
     const yo = await requireAdmin()
     const id = String(fd.get('id') || '')
-    const d = leer(fd)
+    const { hoteles, ...d } = leer(fd)
     const activo = fd.get('activo') === 'on'
     const password = String(fd.get('password') || '')
-    const falta = validar(d)
+    const falta = validar({ ...d, hoteles })
     if (falta) return { ok: false, mensaje: falta }
     if (id === yo.id && (d.rol !== 'admin' || !activo)) {
       return { ok: false, mensaje: 'No podés quitarte el rol de administrador ni desactivar tu propio usuario.' }
@@ -88,7 +111,10 @@ export async function actualizarUsuario(prev, fd) {
     const { error } = await admin.from('perfiles').update({ ...d, activo }).eq('id', id)
     if (error) return { ok: false, mensaje: 'No se pudo guardar el perfil.' }
 
-    revalidatePath('/admin/usuarios')
+    const eh = await guardarHoteles(admin, id, hoteles)
+    if (eh) return { ok: false, mensaje: 'Se guardó el perfil, pero no los hoteles. ¿Ejecutaste el parche 03 en Supabase?' }
+
+    refrescar()
     return { ok: true, mensaje: 'Cambios guardados.' }
   } catch (e) {
     return { ok: false, mensaje: e.message }
