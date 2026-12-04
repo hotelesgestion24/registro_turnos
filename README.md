@@ -146,3 +146,15 @@ La solapa **Configuración** (solo administradores) muestra, por hotel y grupo, 
 En **Estructura** se edita la función de cada persona (conserje, housekeeping, o housekeeping y conserje) y se tilda en qué hoteles trabaja. En Turnos solo aparecen las personas del hotel y grupo elegidos.
 
 El Excel descargable incluye, además de una hoja por hotel y grupo, las hojas **Res.** (resumen de cobertura por hora, una por hotel y grupo), **Estructura** y **Cambios**.
+
+## Solicitudes
+
+La solapa **Solicitudes** (antes «Cambios») reúne solicitudes y avisos:
+
+- **Tipo:** Solicitud o Aviso. **Destinatario:** uno o más usuarios (botón +).
+- **Motivo:** Solicitud de Permutación de Turno (empleado), Solicitud de Reprogramación de Franco (empresa), Aviso de Emergencia (empleado) o Aviso de Reprogramación de turno (empresa).
+- **Solicitud:** cada destinatario responde Aceptada o Rechazada (con observaciones). Si todos aceptan, queda Aceptada y se aplica en los turnos; si alguno rechaza, queda Rechazada.
+- **Aviso:** no requiere respuesta. Cuando el destinatario abre la pantalla queda registrada la lectura y el estado pasa a Notificado. Un aviso no modifica la programación.
+- El listado muestra fecha y hora, remitente, destinatarios, datos de la modificación, comentarios, Estado y Respuesta.
+
+Para usarla ejecutá `supabase/parche_06_solicitudes.sql` en el SQL Editor de Supabase (también agrega los permisos de `empleado_hoteles` que faltaban para guardar los hoteles en Estructura).
