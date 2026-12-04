@@ -110,7 +110,7 @@ export default async function MisTurnos({ searchParams }) {
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-suave">Todavía no hay cambios aceptados. Podés pedir uno en la sección Cambios.</p>
+          <p className="text-sm text-suave">Todavía no hay cambios aceptados. Podés pedir uno en la sección Solicitudes.</p>
         )}
       </section>
     </div>
