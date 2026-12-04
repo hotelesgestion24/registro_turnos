@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getPerfil } from '@/lib/auth'
 import { traerTodo } from '@/lib/consultas'
 import { calcularHoras, funcionTexto, totalHoras } from '@/lib/estructura'
-import { MODOS, TIPOS, ESTADOS } from '@/lib/cambios'
+import { CLASES, estadoSolicitud, fechaHora, motivoTexto } from '@/lib/cambios'
 import { DIAS_SEMANA, contraste, diaSemana, estiloCodigo, fechaDia, fechaLarga, horaDe, mapaCodigos, parseMes } from '@/lib/turnos'
 
 export const runtime = 'nodejs'
@@ -46,7 +46,7 @@ export async function GET(request) {
       supabase.from('v_turnos').select('hotel_id,empleado_id,fecha,codigo,cambiado').gte('fecha', mes.desde).lte('fecha', mes.hasta)
         .order('hotel_id').order('empleado_id').order('fecha')
     ),
-    traerTodo(() => supabase.from('v_cambios').select('*').order('id')),
+    traerTodo(() => supabase.from('v_solicitudes').select('*').order('id')).catch(() => []),
   ])
 
   const info = mapaCodigos(codigos)
@@ -249,26 +249,37 @@ export async function GET(request) {
   // ---------- Cambios del mes ----------
   const enMes = (f) => f && f >= mes.desde && f <= mes.hasta
   const delMes = cambios.filter((c) => enMes(c.fecha_origen) || enMes(c.fecha_cambiado) || enMes(c.fecha_registro))
-  const cam = wb.addWorksheet('Cambios')
-  cam.addRow([`Solicitudes y cambios de turno · ${mes.titulo}`]).font = { bold: true, size: 13 }
-  encabezado(cam.addRow(['Registro', 'Tipo', 'Origen', 'Estado', 'Hotel', 'Empleado', 'Turno original', 'Fecha original', 'Reemplazante', 'Fecha del cambio', 'Turno cambiado', 'Motivo']))
+  const cam = wb.addWorksheet('Solicitudes')
+  cam.addRow([`Solicitudes y avisos · ${mes.titulo}`]).font = { bold: true, size: 13 }
+  encabezado(cam.addRow(['Fecha y hora', 'Tipo', 'Motivo', 'Remitente', 'Destinatario', 'Hotel', 'Responsable', 'Turno original', 'Fecha original', 'Reemplazante', 'Turno nuevo', 'Fecha nueva', 'Comentarios', 'Estado', 'Respuesta', 'Observaciones']))
+  const { data: dests } = delMes.length ? await supabase.from('v_destinatarios').select('*').in('cambio_id', delMes.map((c) => c.id)) : { data: [] }
+  const destDe = {}
+  ;(dests || []).forEach((d) => {
+    ;(destDe[d.cambio_id] ||= []).push(d)
+  })
+  const RESP = { aceptada: 'Aceptada', rechazada: 'Rechazada', notificado: 'Notificado' }
   delMes.forEach((c) => {
+    const ds = destDe[c.id] || []
     cam.addRow([
-      fechaLarga(c.fecha_registro),
-      TIPOS[c.tipo] || c.tipo,
-      MODOS[c.modo] || c.modo,
-      ESTADOS[c.estado]?.texto || c.estado,
+      fechaHora(c.creado),
+      CLASES[c.clase] || c.clase,
+      motivoTexto(c),
+      c.remitente,
+      c.modo === 'destinatarios' ? ds.map((d) => d.destinatario).join(', ') : c.reemplazante || '',
       c.hotel,
-      c.solicitante,
+      c.responsable,
       c.turno_origen,
       fechaLarga(c.fecha_origen),
       c.reemplazante || '',
-      fechaLarga(c.fecha_cambiado),
       c.turno_cambiado || '',
-      c.motivo || '',
+      fechaLarga(c.fecha_cambiado),
+      c.comentarios || '',
+      estadoSolicitud(c, ds)?.texto || c.estado,
+      c.clase === 'aviso' ? '' : ds.map((d) => `${d.destinatario}: ${RESP[d.respuesta] || 'Pendiente'}`).join(' | '),
+      ds.filter((d) => d.observaciones).map((d) => `${d.destinatario}: ${d.observaciones}`).join(' | '),
     ])
   })
-  ;[12, 18, 26, 12, 14, 28, 14, 14, 28, 16, 14, 40].forEach((w, i) => { cam.getColumn(i + 1).width = w })
+  ;[17, 12, 24, 26, 30, 14, 28, 14, 14, 28, 12, 14, 36, 13, 40, 40].forEach((w, i) => { cam.getColumn(i + 1).width = w })
   cam.views = [{ state: 'frozen', ySplit: 2 }]
 
   const buffer = await wb.xlsx.writeBuffer()
