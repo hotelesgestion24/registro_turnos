@@ -8,13 +8,13 @@ const ADMIN = [
   ['/admin/resumen', 'Resumen'],
   ['/admin/estructura', 'Estructura'],
   ['/admin/configuracion', 'Configuración'],
-  ['/admin/cambios', 'Cambios'],
+  ['/admin/cambios', 'Solicitudes'],
   ['/admin/usuarios', 'Usuarios'],
   ['/cuenta', 'Cuenta'],
 ]
 const EMPLEADO = [
   ['/mis-turnos', 'Mis turnos'],
-  ['/cambios', 'Cambios'],
+  ['/cambios', 'Solicitudes'],
   ['/cuenta', 'Cuenta'],
 ]
 

@@ -12,12 +12,14 @@ export function Enviar({ children, className = 'btn', name, value }) {
 }
 
 // Envuelve un <form> con una Server Action que devuelve { ok, mensaje }
-export default function FormAction({ action, children, className = '', limpiar = false }) {
+export default function FormAction({ action, children, className = '', limpiar = false, alExito }) {
   const [estado, accion] = useFormState(action, { ok: false, mensaje: '' })
   const ref = useRef(null)
 
   useEffect(() => {
     if (estado.ok && limpiar && ref.current) ref.current.reset()
+    if (estado.ok && alExito) alExito(estado)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [estado, limpiar])
 
   return (
