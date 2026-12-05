@@ -5,6 +5,7 @@ export default function Filtros({ hoteles, hotelId, grupo, mes, sinMes = false, 
       <div>
         <label htmlFor="f-hotel" className="etiqueta">Hotel</label>
         <select id="f-hotel" name="hotel" defaultValue={hotelId} className="campo">
+          <option value="todos">Todos</option>
           {hoteles.map((h) => (
             <option key={h.id} value={h.id}>{h.nombre}</option>
           ))}
@@ -13,6 +14,7 @@ export default function Filtros({ hoteles, hotelId, grupo, mes, sinMes = false, 
       <div>
         <label htmlFor="f-grupo" className="etiqueta">Grupo</label>
         <select id="f-grupo" name="grupo" defaultValue={grupo} className="campo">
+          <option value="todos">Todos</option>
           <option value="Conserje">Conserjes</option>
           <option value="Mucama">Housekeeping</option>
         </select>
