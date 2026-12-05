@@ -1,7 +1,10 @@
 import { createClient } from '@/lib/supabase/server'
-import { contraste, diaSemana, fechaDia, horaDe, mapaCodigos, parseMes, DIAS_SEMANA } from '@/lib/turnos'
+import { contraste, diaSemana, fechaDia, horaDe, parseMes, sumarDias, DIAS_SEMANA } from '@/lib/turnos'
 import Filtros from '@/components/Filtros'
 import { idsAsignados, traerTodo } from '@/lib/consultas'
+import BotonImprimir from '@/components/BotonImprimir'
+import { EncabezadoReporte, TarjetasReporte } from '@/components/reporte/Reporte'
+import { fmtHoras } from '@/lib/estructura'
 
 export const metadata = { title: 'Resumen' }
 
@@ -20,7 +23,7 @@ export default async function Resumen({ searchParams }) {
     ? consultaEmpleados.or('grupo.eq.Conserje,and(grupo.eq.Mucama,tambien_conserje.eq.true)')
     : consultaEmpleados.eq('grupo', grupo)
 
-  const [{ data: codigos }, { data: empleados }, turnos, asignados] = await Promise.all([
+  const [{ data: codigos }, { data: empleados }, turnos, asignados, { data: previos }] = await Promise.all([
     supabase.from('codigos_turno').select('*').eq('hotel_id', hotelId),
     consultaEmpleados.order('legajo'),
     traerTodo(() =>
@@ -28,6 +31,7 @@ export default async function Resumen({ searchParams }) {
         .order('empleado_id').order('fecha')
     ),
     idsAsignados(supabase, hotelId),
+    supabase.from('v_turnos').select('empleado_id,fecha,codigo').eq('hotel_id', hotelId).eq('fecha', sumarDias(mes.desde, -1)),
   ])
 
   // Las referencias muestran solo a quienes trabajan en este hotel (o tienen turnos en el mes)
@@ -65,27 +69,81 @@ export default async function Resumen({ searchParams }) {
   const dias = Array.from({ length: mes.dias }, (_, i) => i + 1)
   const hayCambios = turnos.some((t) => t.cambiado)
 
+  // ---- Indicadores del reporte (hora real del día: lo que pasa de las 24 cuenta en el día siguiente) ----
+  const cuenta = (t) => {
+    const e = emp[t.empleado_id]
+    const c = t.codigo ? info[t.codigo] : null
+    if (!e || !c || !(Number(c.horas) > 0) || !c.desde) return null
+    const prestada = grupo === 'Conserje' && e.grupo === 'Mucama'
+    if (c.grupo !== grupo && !(c.grupo === 'Ambos' && !prestada)) return null
+    return c
+  }
+  const cubiertas = new Set()
+  let horasTrabajadas = 0
+  const personasConTurno = new Set()
+  ;[...turnos, ...(previos || [])].forEach((t) => {
+    const c = cuenta(t)
+    if (!c) return
+    const delMes = t.fecha >= mes.desde && t.fecha <= mes.hasta
+    if (delMes) {
+      horasTrabajadas += Number(c.horas)
+      personasConTurno.add(t.empleado_id)
+    }
+    const ini = Math.floor(horaDe(c.desde))
+    const fin = horaDe(c.desde) + Number(c.horas)
+    for (let h = ini; h < fin; h++) {
+      const f = h >= 24 ? sumarDias(t.fecha, 1) : t.fecha
+      if (f >= mes.desde && f <= mes.hasta) cubiertas.add(`${f}|${h % 24}`)
+    }
+  })
+  const horasMes = mes.dias * 24
+  const horasSinCobertura = horasMes - cubiertas.size
+  const diasConHuecos = dias.filter((d) => {
+    const f = fechaDia(mes.clave, d)
+    for (let h = 0; h < 24; h++) if (!cubiertas.has(`${f}|${h}`)) return true
+    return false
+  }).length
+  const pctCobertura = Math.round((cubiertas.size / horasMes) * 1000) / 10
+  const nombreHotel = (hoteles || []).find((h) => h.id === hotelId)?.nombre
+  const nombreGrupo = grupo === 'Conserje' ? 'Conserjes' : 'Housekeeping'
+  const tarjetas = [
+    ...(grupo === 'Conserje'
+      ? [
+          { etiqueta: 'Cobertura de conserjería', valor: `${pctCobertura.toLocaleString('es-AR')} %`, nota: `${fmtHoras(cubiertas.size)} de ${fmtHoras(horasMes)} hs del mes`, tono: horasSinCobertura ? 'alerta' : 'ok' },
+          { etiqueta: 'Horas sin conserje', valor: fmtHoras(horasSinCobertura), nota: horasSinCobertura ? `en ${diasConHuecos} ${diasConHuecos === 1 ? 'día' : 'días'}` : 'todo el mes cubierto', tono: horasSinCobertura ? 'alerta' : 'ok' },
+        ]
+      : []),
+    { etiqueta: 'Horas trabajadas', valor: fmtHoras(horasTrabajadas), nota: 'suma de todos los turnos' },
+    { etiqueta: 'Personas con turnos', valor: personasConTurno.size },
+    { etiqueta: 'Turnos modificados', valor: turnos.filter((t) => t.cambiado && t.codigo).length, nota: 'por cambios aceptados (*)' },
+  ]
+
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold">Resumen de cobertura</h1>
-      <Filtros hoteles={hoteles || []} hotelId={hotelId} grupo={grupo} mes={mes.clave} />
+      <EncabezadoReporte titulo={`Resumen de cobertura · ${mes.titulo}`} detalle={`${nombreHotel} · ${nombreGrupo}`} />
+      <TarjetasReporte items={tarjetas} />
+      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+        <h1 className="text-2xl font-bold">Resumen de cobertura</h1>
+        <BotonImprimir />
+      </div>
+      <Filtros hoteles={hoteles || []} hotelId={hotelId} grupo={grupo} mes={mes.clave} ruta="/admin/resumen" />
 
-      <p className="text-sm text-suave">
+      <p className="text-sm text-suave print:text-[10px]">
         Cada número es el ID de quien cubre esa hora, con su color. Los turnos modificados por un cambio aceptado
         llevan borde grueso, negrita y asterisco (*).
         {grupo === 'Conserje' ? ' Las horas sin conserje se marcan en rojo claro.' : ''}
       </p>
 
-      <div className="max-h-[70vh] overflow-auto rounded-lg border border-linea bg-white">
-        <table className="border-separate border-spacing-0 text-xs">
+      <div className="max-h-[70vh] overflow-auto rounded-lg border border-linea bg-white print:max-h-none print:overflow-visible print:border-0">
+        <table className="border-separate border-spacing-0 text-xs print:w-full print:text-[7px]">
           <thead>
             <tr>
-              <th className="sticky left-0 top-0 z-20 border-b border-r border-linea bg-white px-2 py-1 text-left">Hora</th>
+              <th className="sticky left-0 top-0 z-20 border-b border-r border-linea bg-white px-2 py-1 text-left print:px-1 print:py-0">Hora</th>
               {dias.map((d) => {
                 const f = fechaDia(mes.clave, d)
                 const dom = diaSemana(f) === 0
                 return (
-                  <th key={d} className={`sticky top-0 z-10 min-w-[3rem] border-b border-linea px-1 py-1 text-center ${dom ? 'bg-rose-50' : 'bg-white'}`}>
+                  <th key={d} className={`sticky top-0 z-10 min-w-[3rem] border-b border-linea px-1 py-1 text-center print:min-w-0 print:px-0 print:py-0 ${dom ? 'bg-rose-50' : 'bg-white'}`}>
                     <span className="block font-bold">{d}</span>
                     <span className="block font-normal text-suave">{DIAS_SEMANA[diaSemana(f)]}</span>
                   </th>
@@ -96,7 +154,7 @@ export default async function Resumen({ searchParams }) {
           <tbody>
             {horas.map((h) => (
               <tr key={h}>
-                <th className="sticky left-0 z-10 border-b border-r border-linea bg-white px-2 py-1 text-left font-medium tabular-nums">
+                <th className="sticky left-0 z-10 border-b border-r border-linea bg-white px-2 py-1 text-left font-medium tabular-nums print:px-1 print:py-0">
                   {p2(h % 24)}:00
                   {h >= 24 ? <span className="ml-1 text-[10px] font-normal text-suave">+1</span> : null}
                 </th>
@@ -107,7 +165,7 @@ export default async function Resumen({ searchParams }) {
                   return (
                     <td
                       key={d}
-                      className={`border-b border-linea p-0.5 align-top ${vacia && grupo === 'Conserje' ? 'bg-rose-50' : ''}`}
+                      className={`border-b border-linea p-0.5 align-top print:p-0 ${vacia && grupo === 'Conserje' ? 'bg-rose-50' : ''}`}
                     >
                       <div className="flex flex-wrap justify-center gap-0.5">
                         {lista.map((x, i) => (
@@ -115,8 +173,8 @@ export default async function Resumen({ searchParams }) {
                             key={i}
                             title={x.nombre}
                             style={{ background: x.color, color: contraste(x.color) }}
-                            className={`inline-flex min-w-[1.6rem] items-center justify-center rounded px-1 py-0.5 text-[11px] leading-none ${
-                              x.cambiado ? 'border-[3px] border-black font-extrabold' : 'border-[3px] border-transparent font-semibold'
+                            className={`inline-flex min-w-[1.6rem] items-center justify-center rounded px-1 py-0.5 text-[11px] leading-none print:min-w-0 print:px-0.5 print:py-0 print:text-[7px] ${
+                              x.cambiado ? 'border-[3px] border-black font-extrabold print:border-[1.5px]' : 'border-[3px] border-transparent font-semibold print:border-[1.5px]'
                             }`}
                           >
                             {x.legajo}
