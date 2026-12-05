@@ -7,7 +7,7 @@ const ADMIN = [
   ['/admin/turnos', 'Turnos'],
   ['/admin/resumen', 'Resumen'],
   ['/admin/estructura', 'Estructura'],
-  ['/cronograma', 'Cronograma', true],
+  ['/cronograma', 'Cronograma'],
   ['/admin/configuracion', 'Configuración'],
   ['/admin/cambios', 'Solicitudes'],
   ['/admin/usuarios', 'Usuarios'],
@@ -23,7 +23,6 @@ const EMPLEADO = [
 export default function Nav({ rol, nombre }) {
   const ruta = usePathname()
   const items = rol === 'admin' ? ADMIN : EMPLEADO
-  const itemsMovil = items.filter(([, , soloEscritorio]) => !soloEscritorio)
   const activo = (href) => ruta === href || ruta.startsWith(href + '/')
 
   return (
@@ -54,14 +53,14 @@ export default function Nav({ rol, nombre }) {
       {/* Celular: barra inferior */}
       <nav
         aria-label="Principal"
-        className="fixed inset-x-0 bottom-0 z-30 flex border-t border-linea bg-white pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t border-linea bg-white pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
       >
-        {itemsMovil.map(([href, texto]) => (
+        {items.map(([href, texto]) => (
           <Link
             key={href}
             href={href}
             aria-current={activo(href) ? 'page' : undefined}
-            className={`flex-1 py-3 text-center ${itemsMovil.length > 6 ? 'text-[10px]' : itemsMovil.length > 5 ? 'text-[11px]' : 'text-xs'} font-semibold ${
+            className={`min-w-[4.75rem] flex-1 shrink-0 whitespace-nowrap px-2 py-3 text-center text-xs font-semibold ${
               activo(href) ? 'border-t-2 border-acento text-acento' : 'border-t-2 border-transparent text-suave'
             }`}
           >
