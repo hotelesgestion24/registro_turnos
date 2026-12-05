@@ -67,45 +67,79 @@ export default async function Turnos({ searchParams }) {
   const dias = Array.from({ length: mes.dias }, (_, i) => i + 1)
   const unica = datos.length === 1
 
-  // ---- Indicadores del reporte (suman todas las grillas que se ven) ----
-  const total = { turnos: 0, horas: 0, francos: 0, licencias: 0, cargados: 0, posibles: 0, cambios: 0, personas: 0 }
-  datos.forEach((d) => {
-    const infoCod = Object.fromEntries(d.codigos.map((c) => [c.codigo, c]))
-    total.personas += d.empleados.length
-    total.posibles += d.empleados.length * mes.dias
-    total.cambios += d.marcados.length
-    d.empleados.forEach((e) => {
-      dias.forEach((dia) => {
-        const cod = d.baseMapa[`${e.id}|${fechaDia(mes.clave, dia)}`]
-        if (!cod) return
-        total.cargados += 1
-        const cat = categoriaCodigo(cod, infoCod[cod])
-        if (cat === 'trabajo') {
-          total.turnos += 1
-          total.horas += Number(infoCod[cod].horas) || 0
-        } else if (cat === 'franco') total.francos += 1
-        else if (cat === 'licencia') total.licencias += 1
+  // ---- Reporte para imprimir o guardar en PDF: una hoja por hotel, con sus propias tarjetas ----
+  const totalesDe = (ds) => {
+    const t = { turnos: 0, horas: 0, francos: 0, licencias: 0, cargados: 0, posibles: 0, cambios: 0, personas: new Set() }
+    ds.forEach((d) => {
+      const infoCod = Object.fromEntries(d.codigos.map((c) => [c.codigo, c]))
+      t.posibles += d.empleados.length * mes.dias
+      t.cambios += d.marcados.length
+      d.empleados.forEach((e) => {
+        t.personas.add(e.id)
+        dias.forEach((dia) => {
+          const cod = d.baseMapa[`${e.id}|${fechaDia(mes.clave, dia)}`]
+          if (!cod) return
+          t.cargados += 1
+          const cat = categoriaCodigo(cod, infoCod[cod])
+          if (cat === 'trabajo') {
+            t.turnos += 1
+            t.horas += Number(infoCod[cod].horas) || 0
+          } else if (cat === 'franco') t.francos += 1
+          else if (cat === 'licencia') t.licencias += 1
+        })
       })
     })
-  })
-  const sinCargar = total.posibles - total.cargados
+    return t
+  }
+  const hotelesVista = [...new Set(datos.map((d) => d.hotelId))].map((id) => (hoteles || []).find((h) => h.id === id))
   const nombreHotel = todosHoteles ? 'Todos los hoteles' : combos[0]?.hotel.nombre
   const nombreGrupo = todosGrupos ? 'Conserjes y housekeeping' : NOMBRE_GRUPO[grupo]
   const titulo = (d) => `${(hoteles || []).find((h) => h.id === d.hotelId)?.nombre} · ${NOMBRE_GRUPO[d.grupo]}`
+  const infoDe = (d) => Object.fromEntries(d.codigos.map((c) => [c.codigo, c]))
 
   return (
     <div className="space-y-5">
-      <EncabezadoReporte titulo={`Programación de turnos · ${mes.titulo}`} detalle={`${nombreHotel} · ${nombreGrupo}`} />
-      <TarjetasReporte
-        items={[
-          { etiqueta: 'Personas', valor: total.personas, nota: 'activas' },
-          { etiqueta: 'Turnos asignados', valor: total.turnos, nota: `${fmtHoras(total.horas)} hs programadas` },
-          { etiqueta: 'Francos', valor: total.francos, nota: 'L y FC' },
-          { etiqueta: 'Licencias y ausencias', valor: total.licencias, nota: 'V, E y A' },
-          { etiqueta: 'Días sin cargar', valor: sinCargar, nota: `de ${total.posibles} posibles`, tono: sinCargar ? 'alerta' : 'ok' },
-          { etiqueta: 'Cambios aplicados', valor: total.cambios, nota: 'marcados con * en la grilla' },
-        ]}
-      />
+      {/* Solo se ve al imprimir: una hoja por hotel */}
+      <div className="hidden print:block">
+        {hotelesVista.map((h, i) => {
+          const ds = datos.filter((d) => d.hotelId === h.id)
+          const t = totalesDe(ds)
+          const sinCargar = t.posibles - t.cargados
+          return (
+            <section key={h.id} aria-label={h.nombre} className={`space-y-3 ${i ? 'break-before-page' : ''}`}>
+              <EncabezadoReporte
+                titulo={`${h.nombre} · Programación de turnos · ${mes.titulo}`}
+                detalle={todosGrupos ? 'Conserjes y housekeeping' : NOMBRE_GRUPO[grupo]}
+              />
+              <TarjetasReporte
+                items={[
+                  { etiqueta: 'Personas', valor: t.personas.size, nota: 'activas en este hotel' },
+                  { etiqueta: 'Turnos asignados', valor: t.turnos, nota: `${fmtHoras(t.horas)} hs programadas` },
+                  { etiqueta: 'Francos', valor: t.francos, nota: 'L y FC' },
+                  { etiqueta: 'Licencias y ausencias', valor: t.licencias, nota: 'V, E y A' },
+                  { etiqueta: 'Días sin cargar', valor: sinCargar, nota: `de ${t.posibles} posibles`, tono: sinCargar ? 'alerta' : 'ok' },
+                  { etiqueta: 'Cambios aplicados', valor: t.cambios, nota: 'marcados con * en la grilla' },
+                ]}
+              />
+              {ds.map((d) => (
+                <div key={d.grupo}>
+                  <h2 className="mb-1 text-sm font-bold">{NOMBRE_GRUPO[d.grupo]}</h2>
+                  {d.empleados.length ? (
+                    <TablaProgramacion
+                      empleados={d.empleados} dias={dias} mesClave={mes.clave} base={d.baseMapa}
+                      marcados={d.marcados} infoCod={infoDe(d)}
+                    />
+                  ) : (
+                    <p className="text-xs text-suave">No hay empleados activos de este grupo asignados a este hotel.</p>
+                  )}
+                </div>
+              ))}
+              <p className="text-[9px] text-suave">Las celdas con * fueron modificadas por un cambio aceptado. Los colores indican el momento del día: mañana, tarde o noche.</p>
+            </section>
+          )
+        })}
+      </div>
+
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <h1 className="text-2xl font-bold">Cargar turnos</h1>
         <div className="flex flex-wrap gap-2">
@@ -116,30 +150,19 @@ export default async function Turnos({ searchParams }) {
       <Filtros hoteles={hoteles || []} hotelId={hotelId} grupo={grupo} mes={mes.clave} ruta="/admin/turnos?hotel=todos&grupo=todos" />
 
       {unica ? (
-        <>
+        <div className="space-y-5 print:hidden">
           {datos[0].empleados.length ? (
-            <>
-              <div className="print:hidden">
-                <Grilla
-                  key={`${datos[0].hotelId}-${datos[0].grupo}-${mes.clave}`}
-                  hotelId={datos[0].hotelId}
-                  grupo={datos[0].grupo}
-                  mesClave={mes.clave}
-                  dias={dias}
-                  empleados={datos[0].empleados}
-                  codigos={datos[0].codigos}
-                  base={datos[0].baseMapa}
-                  marcados={datos[0].marcados}
-                />
-              </div>
-              <section aria-label="Programación del mes" className="hidden print:block">
-                <TablaProgramacion
-                  empleados={datos[0].empleados} dias={dias} mesClave={mes.clave} base={datos[0].baseMapa}
-                  marcados={datos[0].marcados} infoCod={Object.fromEntries(datos[0].codigos.map((c) => [c.codigo, c]))}
-                />
-                <p className="mt-1 text-[9px] text-suave">Las celdas con * fueron modificadas por un cambio aceptado. Los colores indican el momento del día: mañana, tarde o noche.</p>
-              </section>
-            </>
+            <Grilla
+              key={`${datos[0].hotelId}-${datos[0].grupo}-${mes.clave}`}
+              hotelId={datos[0].hotelId}
+              grupo={datos[0].grupo}
+              mesClave={mes.clave}
+              dias={dias}
+              empleados={datos[0].empleados}
+              codigos={datos[0].codigos}
+              base={datos[0].baseMapa}
+              marcados={datos[0].marcados}
+            />
           ) : (
             <p className="panel p-4 text-sm">
               No hay empleados activos de este grupo asignados a este hotel. Asignalos en{' '}
@@ -159,23 +182,23 @@ export default async function Turnos({ searchParams }) {
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-xs text-suave print:hidden">
+            <p className="mt-3 text-xs text-suave">
               Se editan en <Link href="/admin/configuracion" className="font-semibold text-acento underline">Configuración</Link>.
             </p>
           </details>
-        </>
+        </div>
       ) : (
-        <>
-          <p className="panel p-3 text-sm text-suave print:hidden">
+        <div className="space-y-5 print:hidden">
+          <p className="panel p-3 text-sm text-suave">
             Estás viendo todos los turnos juntos (solo lectura). Para cargar o editar, elegí un hotel y un grupo.
           </p>
-          {datos.map((d, i) => (
-            <section key={`${d.hotelId}-${d.grupo}`} aria-label={titulo(d)} className={i ? 'print:break-before-page' : ''}>
+          {datos.map((d) => (
+            <section key={`${d.hotelId}-${d.grupo}`} aria-label={titulo(d)}>
               <h2 className="mb-2 text-lg font-bold">{titulo(d)}</h2>
               {d.empleados.length ? (
                 <TablaProgramacion
                   empleados={d.empleados} dias={dias} mesClave={mes.clave} base={d.baseMapa}
-                  marcados={d.marcados} infoCod={Object.fromEntries(d.codigos.map((c) => [c.codigo, c]))}
+                  marcados={d.marcados} infoCod={infoDe(d)}
                 />
               ) : (
                 <p className="panel p-3 text-sm text-suave">No hay empleados activos de este grupo asignados a este hotel.</p>
@@ -183,7 +206,7 @@ export default async function Turnos({ searchParams }) {
             </section>
           ))}
           <p className="text-xs text-suave">Las celdas con * fueron modificadas por un cambio aceptado.</p>
-        </>
+        </div>
       )}
     </div>
   )
