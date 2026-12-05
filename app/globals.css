@@ -38,3 +38,21 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Impresión / PDF: hoja A4 apaisada y colores tal como se ven en pantalla */
+@page {
+  size: A4 landscape;
+  margin: 10mm;
+}
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  tr,
+  li {
+    break-inside: avoid;
+  }
+}
