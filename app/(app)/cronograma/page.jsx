@@ -29,7 +29,7 @@ export default async function Cronograma({ searchParams }) {
       .from('perfiles')
       .select('id,legajo,alias,apellido_nombre,grupo,activo')
       .eq('rol', 'empleado')
-      .order('apellido_nombre')
+      .order('legajo', { ascending: true, nullsFirst: false })
     lista = data || []
     empleado = lista.find((e) => e.id === searchParams?.empleado) || lista.find((e) => e.activo) || lista[0] || null
   }
