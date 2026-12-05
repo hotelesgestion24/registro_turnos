@@ -1,12 +1,14 @@
 import { createClient } from '@/lib/supabase/server'
 import { requirePerfil } from '@/lib/auth'
 import { traerTodo } from '@/lib/consultas'
-import { FUNCIONES, calcularHoras, fmtHoras, totalHoras, valorFuncion } from '@/lib/estructura'
+import { FUNCIONES, calcularHoras, fmtHoras, funcionTexto, totalHoras, valorFuncion } from '@/lib/estructura'
 import { PALETA, contraste, parseMes } from '@/lib/turnos'
 import FormAction, { Enviar } from '@/components/FormAction'
 import UsuarioCampos from '../usuarios/UsuarioCampos'
 import { crearUsuario } from '../usuarios/actions'
 import { guardarEstructura } from './actions'
+import BotonImprimir from '@/components/BotonImprimir'
+import { EncabezadoReporte, TarjetasReporte } from '@/components/reporte/Reporte'
 
 export const metadata = { title: 'Estructura' }
 
@@ -51,21 +53,47 @@ export default async function Estructura({ searchParams }) {
   const totalGeneral = filas.reduce((s, p) => s + totalHoras(horas[p.id]), 0)
   const sugerido = PALETA[(perfiles?.length || 0) % PALETA.length]
 
+  // ---- Reporte imprimible ----
+  const nombreHotelSel = lista.find((h) => h.id === hotelSel)?.nombre
+  const filtrosTexto = [
+    `Hotel: ${nombreHotelSel || 'todos'}`,
+    `Grupo: ${grupoSel === 'Conserje' ? 'conserjes' : grupoSel === 'Mucama' ? 'housekeeping' : 'todos'}`,
+    `Estado: ${estadoSel === 'activos' ? 'activos' : estadoSel === 'inactivos' ? 'inactivos' : 'todos'}`,
+  ].join(' · ')
+  const activos = filas.filter((p) => p.activo).length
+  const sinHotelCant = conHoteles ? filas.filter((p) => p.activo && !(hotelesDe[p.id]?.size > 0)).length : 0
+  const diasTotales = filas.reduce((s, p) => s + (dias[p.id] || 0), 0)
+  const hotelesTexto = (p) => {
+    const ids = lista.filter((h) => hotelesDe[p.id]?.has(h.id)).map((h) => h.nombre)
+    return ids.length ? ids.join(' y ') : '–'
+  }
+  const tarjetas = [
+    { etiqueta: 'Personas', valor: filas.length, nota: `${activos} activas · ${filas.length - activos} inactivas` },
+    { etiqueta: 'Horas del mes', valor: fmtHoras(totalGeneral), nota: `${diasTotales} días trabajados` },
+    ...lista.map((h) => ({ etiqueta: `Horas ${h.nombre}`, valor: fmtHoras(totalPorHotel[h.id]) })),
+    ...(conHoteles ? [{ etiqueta: 'Activos sin hotel', valor: sinHotelCant, nota: 'no aparecen en la carga', tono: sinHotelCant ? 'alerta' : 'ok' }] : []),
+  ]
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <EncabezadoReporte titulo={`Estructura de personal · horas de ${mes.titulo}`} detalle={filtrosTexto} />
+      <TarjetasReporte items={tarjetas} />
+      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <h1 className="text-2xl font-bold">Estructura</h1>
-        <a href={`/admin/exportar?mes=${mes.clave}`} className="btn-sec">Descargar Excel del mes</a>
+        <div className="flex flex-wrap gap-2">
+          <BotonImprimir />
+          <a href={`/admin/exportar?mes=${mes.clave}`} className="btn-sec">Descargar Excel del mes</a>
+        </div>
       </div>
 
       {!conHoteles ? (
-        <p className="panel border-alerta p-4 text-sm">
+        <p className="panel border-alerta p-4 text-sm print:hidden">
           Falta ejecutar el <strong>parche 03</strong> en Supabase (SQL Editor) para poder asignar hoteles. Mientras tanto
           se ven las horas, pero no se pueden elegir hoteles.
         </p>
       ) : null}
 
-      <form method="get" className="flex flex-wrap items-end gap-3">
+      <form method="get" className="flex flex-wrap items-end gap-3 print:hidden">
         <div>
           <label htmlFor="e-hotel" className="etiqueta">Hotel</label>
           <select id="e-hotel" name="hotel" defaultValue={hotelSel || ''} className="campo">
@@ -94,10 +122,11 @@ export default async function Estructura({ searchParams }) {
           <input id="e-mes" type="month" name="mes" defaultValue={mes.clave} className="campo" />
         </div>
         <button className="btn">Ver</button>
+        <a href="/admin/estructura" className="btn-sec">Limpiar filtros</a>
       </form>
 
       {filas.length ? (
-        <FormAction action={guardarEstructura}>
+        <FormAction action={guardarEstructura} className="print:hidden">
           <input type="hidden" name="ids" value={filas.map((p) => p.id).join(',')} />
           <input type="hidden" name="conHoteles" value={conHoteles ? '1' : '0'} />
 
@@ -134,6 +163,7 @@ export default async function Estructura({ searchParams }) {
                       </span>
                       {p.apellido_nombre}
                       {p.alias ? <span className="ml-1 text-xs font-normal text-suave">({p.alias})</span> : null}
+                      <a href={`/cronograma?empleado=${p.id}&mes=${mes.clave}`} className="ml-2 text-xs font-semibold text-acento underline">Cronograma</a>
                     </th>
                     <td className="border-b border-linea px-3 py-2">
                       <select
@@ -206,7 +236,49 @@ export default async function Estructura({ searchParams }) {
         <p className="panel p-4 text-sm">No hay empleados con esos filtros.</p>
       )}
 
-      <details className="panel p-4">
+      {filas.length ? (
+        <section aria-label="Personal" className="hidden print:block">
+          <table className="w-full border-collapse text-[10px]">
+            <thead>
+              <tr className="bg-papel text-left">
+                <th className="border border-linea px-2 py-1">Empleado</th>
+                <th className="border border-linea px-2 py-1">Función</th>
+                <th className="border border-linea px-2 py-1">Hoteles</th>
+                <th className="border border-linea px-2 py-1 text-center">Estado</th>
+                {lista.map((h) => <th key={h.id} className="border border-linea px-2 py-1 text-right">Hs {h.nombre}</th>)}
+                <th className="border border-linea px-2 py-1 text-right">Total hs</th>
+                <th className="border border-linea px-2 py-1 text-right">Días</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filas.map((p) => (
+                <tr key={p.id} className={p.activo ? '' : 'text-suave'}>
+                  <td className="border border-linea px-2 py-1">
+                    <span style={{ background: p.color, color: contraste(p.color) }} className="mr-1.5 inline-flex min-w-[1.4rem] justify-center rounded-full px-1.5 text-[9px] font-semibold">{p.legajo || '–'}</span>
+                    {p.apellido_nombre}
+                  </td>
+                  <td className="border border-linea px-2 py-1">{funcionTexto(p)}</td>
+                  <td className="border border-linea px-2 py-1">{hotelesTexto(p)}</td>
+                  <td className="border border-linea px-2 py-1 text-center">{p.activo ? 'Activo' : 'Inactivo'}</td>
+                  {lista.map((h) => <td key={h.id} className="border border-linea px-2 py-1 text-right tabular-nums">{fmtHoras(horas[p.id]?.[h.id])}</td>)}
+                  <td className="border border-linea px-2 py-1 text-right font-bold tabular-nums">{fmtHoras(totalHoras(horas[p.id]))}</td>
+                  <td className="border border-linea px-2 py-1 text-right tabular-nums">{dias[p.id] || 0}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="bg-papel font-bold">
+                <td className="border border-linea px-2 py-1" colSpan={4}>Total ({filas.length})</td>
+                {lista.map((h) => <td key={h.id} className="border border-linea px-2 py-1 text-right tabular-nums">{fmtHoras(totalPorHotel[h.id])}</td>)}
+                <td className="border border-linea px-2 py-1 text-right tabular-nums">{fmtHoras(totalGeneral)}</td>
+                <td className="border border-linea px-2 py-1 text-right tabular-nums">{diasTotales}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </section>
+      ) : null}
+
+      <details className="panel p-4 print:hidden">
         <summary className="cursor-pointer font-semibold">Agregar empleado</summary>
         <FormAction action={crearUsuario} limpiar className="mt-4 grid gap-4 sm:grid-cols-2">
           <UsuarioCampos color={sugerido} prefijo="nuevo" hoteles={lista} />
