@@ -4,7 +4,7 @@ import { getPerfil } from '@/lib/auth'
 import { traerTodo } from '@/lib/consultas'
 import { calcularHoras, funcionTexto, totalHoras } from '@/lib/estructura'
 import { CLASES, estadoSolicitud, fechaHora, motivoTexto } from '@/lib/cambios'
-import { DIAS_SEMANA, contraste, diaSemana, estiloCodigo, fechaDia, fechaLarga, horaDe, mapaCodigos, parseMes } from '@/lib/turnos'
+import { DIAS_SEMANA, categoriaCodigo, contraste, diaSemana, estiloCodigo, fechaDia, fechaLarga, horaDe, mapaCodigos, parseMes } from '@/lib/turnos'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -71,9 +71,10 @@ export async function GET(request) {
   const dias = Array.from({ length: mes.dias }, (_, i) => i + 1)
   const resumenes = []
 
-  // ---------- Una hoja por hotel y grupo, igual que la planilla ----------
+  // ---------- Una hoja por hotel: tarjetas del hotel arriba y, debajo, conserjes y housekeeping ----------
   for (const h of lista) {
     const mapa = porHotel[h.id] || {}
+    const grupos = []
     for (const grupo of ['Conserje', 'Mucama']) {
       const del = todos.filter((e) => {
         const esDelGrupo = grupo === 'Conserje' ? e.grupo === 'Conserje' || (e.grupo === 'Mucama' && e.tambien_conserje) : e.grupo === 'Mucama'
@@ -83,10 +84,84 @@ export async function GET(request) {
         return !conHoteles || hotelesDe[e.id]?.has(h.id) || tiene
       })
       if (!del.length) continue
+      grupos.push({ grupo, del })
       resumenes.push({ h, grupo, del, mapa })
+    }
+    if (!grupos.length) continue
 
-      const ws = wb.addWorksheet(nombreHoja(`${h.nombre} - ${NOMBRE_GRUPO[grupo]}`))
-      ws.addRow([`${h.nombre} · ${NOMBRE_GRUPO[grupo]} · ${mes.titulo}`]).font = { bold: true, size: 13 }
+    // Indicadores del hotel (suman sus dos grupos; una persona en ambos grupos cuenta una vez)
+    const k = { turnos: 0, horas: 0, francos: 0, licencias: 0, cargados: 0, posibles: 0, cambios: 0 }
+    const personas = new Set()
+    grupos.forEach(({ del }) => {
+      del.forEach((e) => {
+        personas.add(e.id)
+        k.posibles += mes.dias
+        dias.forEach((d) => {
+          const t = mapa[`${e.id}|${fechaDia(mes.clave, d)}`]
+          if (!t) return
+          k.cargados += 1
+          if (t.cambiado) k.cambios += 1
+          const x = info[`${h.id}|${t.codigo}`]
+          const cat = categoriaCodigo(t.codigo, x)
+          if (cat === 'trabajo') {
+            k.turnos += 1
+            k.horas += Number(x.horas) || 0
+          } else if (cat === 'franco') k.francos += 1
+          else if (cat === 'licencia') k.licencias += 1
+        })
+      })
+    })
+    const sinCargar = k.posibles - k.cargados
+
+    const ws = wb.addWorksheet(nombreHoja(h.nombre))
+    ws.addRow([`${h.nombre} · ${mes.titulo}`]).font = { bold: true, size: 14 }
+    ws.addRow([])
+
+    // Tarjetas independientes de este hotel (fila 3 = título, 4 = valor, 5 = detalle)
+    const FILA_T = 3
+    const tarjetas = [
+      { etiqueta: 'Personas', valor: personas.size, nota: 'activas en este hotel', desde: 1, hasta: 2 },
+      { etiqueta: 'Turnos asignados', valor: k.turnos, nota: `${k.horas.toLocaleString('es-AR', { maximumFractionDigits: 1 })} hs programadas`, desde: 3, hasta: 7 },
+      { etiqueta: 'Francos', valor: k.francos, nota: 'L y FC', desde: 8, hasta: 12 },
+      { etiqueta: 'Licencias y ausencias', valor: k.licencias, nota: 'V, E y A', desde: 13, hasta: 17 },
+      { etiqueta: 'Días sin cargar', valor: sinCargar, nota: `de ${k.posibles} posibles`, desde: 18, hasta: 22, tono: sinCargar ? 'FFB3261E' : 'FF1B7F4B' },
+      { etiqueta: 'Cambios aplicados', valor: k.cambios, nota: 'marcados con *', desde: 23, hasta: 27 },
+    ]
+    ws.getRow(FILA_T).height = 18
+    ws.getRow(FILA_T + 1).height = 34
+    ws.getRow(FILA_T + 2).height = 18
+    tarjetas.forEach((t) => {
+      const color = t.tono || 'FFD9DEE7'
+      ;[
+        [FILA_T, t.etiqueta, { bold: true, size: 9, color: { argb: 'FF5B667C' } }],
+        [FILA_T + 1, t.valor, { bold: true, size: 20 }],
+        [FILA_T + 2, t.nota, { size: 9, color: { argb: 'FF5B667C' } }],
+      ].forEach(([fila, valor, fuente]) => {
+        ws.mergeCells(fila, t.desde, fila, t.hasta)
+        const c = ws.getCell(fila, t.desde)
+        c.value = valor
+        c.font = fuente
+        c.alignment = { horizontal: 'center', vertical: 'middle' }
+        for (let col = t.desde; col <= t.hasta; col++) {
+          const cel = ws.getCell(fila, col)
+          cel.fill = relleno('#FFFFFF')
+          const lado = { style: 'medium', color: { argb: color } }
+          const bd = {}
+          if (fila === FILA_T) bd.top = lado
+          if (fila === FILA_T + 2) bd.bottom = lado
+          if (col === t.desde) bd.left = lado
+          if (col === t.hasta) bd.right = lado
+          cel.border = bd
+        }
+      })
+    })
+    ws.getRow(FILA_T + 3).height = 8
+    ws.addRow([])
+
+    for (const { grupo, del } of grupos) {
+      ws.addRow([]).height = 6
+      const titulo = ws.addRow([`${h.nombre} · ${NOMBRE_GRUPO[grupo]}`])
+      titulo.font = { bold: true, size: 12 }
       const cab = ws.addRow(['ID', 'Empleado', ...dias.map((d) => `${d}\n${DIAS_SEMANA[diaSemana(fechaDia(mes.clave, d))]}`), 'Horas'])
       cab.height = 32
       encabezado(cab)
@@ -136,15 +211,15 @@ export async function GET(request) {
         c.border = borde('thin')
         if (grupo === 'Conserje') c.fill = relleno(t === 24 ? '#D1FAE5' : t > 24 ? '#FEF3C7' : '#FFE4E6')
       })
-
-      ws.getColumn(1).width = 6
-      ws.getColumn(2).width = 30
-      dias.forEach((_, i) => { ws.getColumn(3 + i).width = 5.5 })
-      ws.getColumn(3 + dias.length).width = 9
-      ws.views = [{ state: 'frozen', xSplit: 2, ySplit: 2 }]
       ws.addRow([])
-      ws.addRow(['', 'Un asterisco (*) y el borde grueso marcan un turno modificado por un cambio aceptado.'])
     }
+
+    ws.getColumn(1).width = 6
+    ws.getColumn(2).width = 30
+    dias.forEach((_, i) => { ws.getColumn(3 + i).width = 5.5 })
+    ws.getColumn(3 + dias.length).width = 9
+    ws.views = [{ state: 'frozen', xSplit: 2 }]
+    ws.addRow(['', 'Un asterisco (*) y el borde grueso marcan un turno modificado por un cambio aceptado.'])
   }
 
   // ---------- Resumen de cobertura: quién cubre cada hora de cada día (igual que la solapa Resumen) ----------
