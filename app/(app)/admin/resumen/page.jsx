@@ -15,7 +15,7 @@ const NOMBRE_GRUPO = { Conserje: 'Conserjes', Mucama: 'Housekeeping' }
 async function cargar(supabase, mes, hotel, grupo) {
   const hotelId = hotel.id
   // En el resumen de conserjes también aparecen las mucamas marcadas como "también conserje"
-  let consultaEmpleados = supabase.from('perfiles').select('id,legajo,alias,apellido_nombre,color,grupo').eq('rol', 'empleado')
+  let consultaEmpleados = supabase.from('perfiles').select('id,legajo,alias,apellido_nombre,color,grupo')
   consultaEmpleados = grupo === 'Conserje'
     ? consultaEmpleados.or('grupo.eq.Conserje,and(grupo.eq.Mucama,tambien_conserje.eq.true)')
     : consultaEmpleados.eq('grupo', grupo)
