@@ -22,7 +22,7 @@ export default async function Estructura({ searchParams }) {
 
   const [{ data: hoteles }, { data: perfiles }, { data: codigos }, asignaciones, turnos] = await Promise.all([
     supabase.from('hoteles').select('*').order('id'),
-    supabase.from('perfiles').select('*').eq('rol', 'empleado').order('legajo', { ascending: true, nullsFirst: false }),
+    supabase.from('perfiles').select('*').or('rol.eq.empleado,grupo.not.is.null').order('legajo', { ascending: true, nullsFirst: false }),
     supabase.from('codigos_turno').select('hotel_id,codigo,horas'),
     supabase.from('empleado_hoteles').select('empleado_id,hotel_id'),
     traerTodo(() =>
