@@ -178,65 +178,80 @@ export default async function Resumen({ searchParams }) {
   })
   const datos = await Promise.all(combos.map((c) => cargar(supabase, mes, c.hotel, c.grupo)))
   const dias = Array.from({ length: mes.dias }, (_, i) => i + 1)
-  const nombreHotel = todosHoteles ? 'Todos los hoteles' : combos[0]?.hotel.nombre
-  const nombreGrupo = todosGrupos ? 'Conserjes y housekeeping' : NOMBRE_GRUPO[grupo]
   const titulo = (d) => `${d.hotel.nombre} · ${NOMBRE_GRUPO[d.grupo]}`
   const unica = datos.length === 1
+  const hotelesVista = [...new Map(datos.map((d) => [d.hotel.id, d.hotel])).values()]
 
-  const personasTotal = new Set()
-  datos.forEach((d) => d.personas.forEach((p) => personasTotal.add(p)))
-  const tarjetas = [
-    ...datos
-      .filter((d) => d.grupo === 'Conserje')
-      .flatMap((d) => {
-        const pct = Math.round((d.cubiertas / d.horasMes) * 1000) / 10
-        const sufijo = unica ? '' : ` ${d.hotel.nombre}`
-        return [
-          { etiqueta: `Cobertura conserjería${sufijo}`, valor: `${pct.toLocaleString('es-AR')} %`, nota: `${fmtHoras(d.cubiertas)} de ${fmtHoras(d.horasMes)} hs del mes`, tono: d.sinCobertura ? 'alerta' : 'ok' },
-          { etiqueta: `Horas sin conserje${sufijo}`, valor: fmtHoras(d.sinCobertura), nota: d.sinCobertura ? `en ${d.diasConHuecos} ${d.diasConHuecos === 1 ? 'día' : 'días'}` : 'todo el mes cubierto', tono: d.sinCobertura ? 'alerta' : 'ok' },
-        ]
-      }),
-    { etiqueta: 'Horas trabajadas', valor: fmtHoras(datos.reduce((s, d) => s + d.horasTrabajadas, 0)), nota: 'suma de todos los turnos' },
-    { etiqueta: 'Personas con turnos', valor: personasTotal.size },
-    { etiqueta: 'Turnos modificados', valor: datos.reduce((s, d) => s + d.modificados, 0), nota: 'por cambios aceptados (*)' },
-  ]
-  const hayCambios = datos.some((d) => d.hayCambios)
+  // Indicadores de un hotel (uno o dos grupos), para el reporte impreso
+  const tarjetasDe = (ds) => {
+    const personas = new Set()
+    ds.forEach((d) => d.personas.forEach((p) => personas.add(p)))
+    return [
+      ...ds
+        .filter((d) => d.grupo === 'Conserje')
+        .flatMap((d) => {
+          const pct = Math.round((d.cubiertas / d.horasMes) * 1000) / 10
+          return [
+            { etiqueta: 'Cobertura conserjería', valor: `${pct.toLocaleString('es-AR')} %`, nota: `${fmtHoras(d.cubiertas)} de ${fmtHoras(d.horasMes)} hs del mes`, tono: d.sinCobertura ? 'alerta' : 'ok' },
+            { etiqueta: 'Horas sin conserje', valor: fmtHoras(d.sinCobertura), nota: d.sinCobertura ? `en ${d.diasConHuecos} ${d.diasConHuecos === 1 ? 'día' : 'días'}` : 'todo el mes cubierto', tono: d.sinCobertura ? 'alerta' : 'ok' },
+          ]
+        }),
+      { etiqueta: 'Horas trabajadas', valor: fmtHoras(ds.reduce((t, d) => t + d.horasTrabajadas, 0)), nota: 'suma de todos los turnos' },
+      { etiqueta: 'Personas con turnos', valor: personas.size },
+      { etiqueta: 'Turnos modificados', valor: ds.reduce((t, d) => t + d.modificados, 0), nota: 'por cambios aceptados (*)' },
+    ]
+  }
 
   return (
     <div className="space-y-5">
-      <EncabezadoReporte titulo={`Resumen de cobertura · ${mes.titulo}`} detalle={`${nombreHotel} · ${nombreGrupo}`} />
-      <TarjetasReporte items={tarjetas} />
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <h1 className="text-2xl font-bold">Resumen de cobertura</h1>
         <BotonImprimir />
       </div>
       <Filtros hoteles={hoteles || []} hotelId={hotelId} grupo={grupo} mes={mes.clave} ruta="/admin/resumen?hotel=todos&grupo=todos" />
 
-      <p className="text-sm text-suave print:text-[10px]">
+      <p className="text-sm text-suave print:hidden">
         Cada número es el ID de quien cubre esa hora, con su color. Los turnos modificados por un cambio aceptado
         llevan borde grueso, negrita y asterisco (*). Las horas sin conserje se marcan en rojo claro.
       </p>
 
-      {datos.map((d, i) => (
-        <section key={`${d.hotel.id}-${d.grupo}`} aria-label={titulo(d)} className={`space-y-3 ${i ? 'print:break-before-page' : ''}`}>
-          {unica ? null : <h2 className="text-lg font-bold">{titulo(d)}</h2>}
-          <Matriz d={d} mes={mes} dias={dias} />
-          <div>
-            <h3 className="mb-2 text-sm font-semibold">Referencias{unica ? '' : ` · ${titulo(d)}`}</h3>
-            <ul className="flex flex-wrap gap-2 text-xs">
-              {d.visibles.map((e) => (
-                <li key={e.id} className="flex items-center gap-1.5 rounded-full border border-linea bg-white py-1 pl-1 pr-3">
-                  <span style={{ background: e.color, color: contraste(e.color) }} className="inline-flex min-w-[1.6rem] items-center justify-center rounded-full px-1.5 py-0.5 font-semibold">
-                    {e.legajo}
-                  </span>
-                  {e.alias || e.apellido_nombre}
-                </li>
-              ))}
-            </ul>
+      {/* Al imprimir o guardar en PDF: una hoja por hotel, con sus propias tarjetas */}
+      {hotelesVista.map((h, i) => {
+        const ds = datos.filter((d) => d.hotel.id === h.id)
+        return (
+          <div key={h.id} className={`space-y-5 print:space-y-3 ${i ? 'print:break-before-page' : ''}`}>
+            <EncabezadoReporte
+              titulo={`${h.nombre} · Resumen de cobertura · ${mes.titulo}`}
+              detalle={ds.map((d) => NOMBRE_GRUPO[d.grupo]).join(' y ')}
+            />
+            <TarjetasReporte items={tarjetasDe(ds)} />
+
+            {ds.map((d) => (
+              <section key={`${d.hotel.id}-${d.grupo}`} aria-label={titulo(d)} className="space-y-3 print:break-inside-avoid">
+                {unica ? null : <h2 className="text-lg font-bold print:text-sm">{titulo(d)}</h2>}
+                <Matriz d={d} mes={mes} dias={dias} />
+                <div>
+                  <h3 className="mb-2 text-sm font-semibold print:mb-1 print:text-[10px]">Referencias{unica ? '' : ` · ${titulo(d)}`}</h3>
+                  <ul className="flex flex-wrap gap-2 text-xs print:gap-1 print:text-[9px]">
+                    {d.visibles.map((e) => (
+                      <li key={e.id} className="flex items-center gap-1.5 rounded-full border border-linea bg-white py-1 pl-1 pr-3 print:py-0">
+                        <span style={{ background: e.color, color: contraste(e.color) }} className="inline-flex min-w-[1.6rem] items-center justify-center rounded-full px-1.5 py-0.5 font-semibold print:min-w-0 print:py-0">
+                          {e.legajo}
+                        </span>
+                        {e.alias || e.apellido_nombre}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </section>
+            ))}
+            <p className="hidden text-[9px] text-suave print:block">
+              Cada número es el ID de quien cubre esa hora. Los turnos con * fueron modificados por un cambio aceptado. Las horas sin conserje se marcan en rojo claro.
+            </p>
           </div>
-        </section>
-      ))}
-      {!hayCambios ? <p className="text-xs text-suave">No hay cambios aceptados en este mes.</p> : null}
+        )
+      })}
+      {!datos.some((d) => d.hayCambios) ? <p className="text-xs text-suave">No hay cambios aceptados en este mes.</p> : null}
     </div>
   )
 }
