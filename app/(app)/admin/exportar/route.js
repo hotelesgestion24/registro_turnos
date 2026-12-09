@@ -40,7 +40,7 @@ export async function GET(request) {
   const [{ data: hoteles }, { data: codigos }, { data: empleados }, asignaciones, turnos, cambios] = await Promise.all([
     supabase.from('hoteles').select('*').order('id'),
     supabase.from('codigos_turno').select('*'),
-    supabase.from('perfiles').select('*').eq('rol', 'empleado').order('legajo', { ascending: true, nullsFirst: false }),
+    supabase.from('perfiles').select('*').or('rol.eq.empleado,grupo.not.is.null').order('legajo', { ascending: true, nullsFirst: false }),
     supabase.from('empleado_hoteles').select('empleado_id,hotel_id'),
     traerTodo(() =>
       supabase.from('v_turnos').select('hotel_id,empleado_id,fecha,codigo,cambiado').gte('fecha', mes.desde).lte('fecha', mes.hasta)
