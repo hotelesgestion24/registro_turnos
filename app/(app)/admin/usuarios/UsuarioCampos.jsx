@@ -23,7 +23,7 @@ export default function UsuarioCampos({ u, color, prefijo, hoteles = [], asignad
         </select>
       </div>
       <div>
-        <label htmlFor={id('gru')} className="etiqueta">Grupo (empleados)</label>
+        <label htmlFor={id('gru')} className="etiqueta">Grupo (empleados, o administradores que también cargan turnos)</label>
         <select id={id('gru')} name="grupo" defaultValue={u?.grupo || ''} className="campo">
           <option value="">Sin grupo</option>
           <option value="Conserje">Conserje</option>
@@ -31,7 +31,7 @@ export default function UsuarioCampos({ u, color, prefijo, hoteles = [], asignad
         </select>
       </div>
       <fieldset className="sm:col-span-2">
-        <legend className="etiqueta">Hoteles donde trabaja (empleados)</legend>
+        <legend className="etiqueta">Hoteles donde trabaja (obligatorio si tiene grupo)</legend>
         <div className="flex flex-wrap gap-x-6 gap-y-2">
           {hoteles.map((h) => (
             <label key={h.id} className="flex items-center gap-2 text-sm font-medium">

@@ -55,8 +55,8 @@ export default async function Usuarios() {
                   </span>
                   <span className="font-semibold">{u.apellido_nombre}</span>
                   <span className="text-sm text-suave">
-                    {u.rol === 'admin' ? 'Administrador' : u.grupo}{u.tambien_conserje ? ' (también conserje)' : ''}
-                    {u.rol === 'empleado' && asignados[u.id]?.length ? ` · ${asignados[u.id].map((h) => nombreHotel[h]).join(' y ')}` : ''} · {u.email}
+                    {u.rol === 'admin' ? `Administrador${u.grupo ? ` · ${u.grupo}` : ''}` : u.grupo}{u.tambien_conserje ? ' (también conserje)' : ''}
+                    {asignados[u.id]?.length ? ` · ${asignados[u.id].map((h) => nombreHotel[h]).join(' y ')}` : ''} · {u.email}
                   </span>
                   {!u.activo ? <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-900">Inactivo</span> : null}
                 </summary>

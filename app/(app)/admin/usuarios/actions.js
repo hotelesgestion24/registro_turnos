@@ -14,12 +14,13 @@ function leer(fd) {
     alias: String(fd.get('alias') || '').trim() || null,
     legajo: legajoTxt ? Number(legajoTxt) : null,
     rol,
-    grupo: rol === 'empleado' && ['Conserje', 'Mucama'].includes(grupoTxt) ? grupoTxt : null,
+    // El grupo se guarda también para administradores (ej.: quien además cubre turnos de conserje)
+    grupo: ['Conserje', 'Mucama'].includes(grupoTxt) ? grupoTxt : null,
     // Solo tiene sentido para housekeeping
-    tambien_conserje: rol === 'empleado' && grupoTxt === 'Mucama' && fd.get('tambien_conserje') === 'on',
+    tambien_conserje: grupoTxt === 'Mucama' && fd.get('tambien_conserje') === 'on',
     color: /^#[0-9a-fA-F]{6}$/.test(String(fd.get('color'))) ? String(fd.get('color')) : '#9CA3AF',
     // Hoteles donde trabaja (se guardan aparte, en empleado_hoteles)
-    hoteles: rol === 'empleado' ? fd.getAll('hoteles').map(Number).filter((n) => Number.isInteger(n) && n > 0) : [],
+    hoteles: fd.getAll('hoteles').map(Number).filter((n) => Number.isInteger(n) && n > 0),
   }
 }
 
@@ -36,7 +37,7 @@ function validar(d) {
   if (!d.email || !d.apellido_nombre) return 'Completá el correo y el apellido y nombre.'
   if (d.rol === 'empleado' && !d.grupo) return 'Elegí el grupo del empleado (conserje o housekeeping).'
   if (d.rol === 'empleado' && (!d.legajo || d.legajo < 1)) return 'Indicá el ID del empleado (un número).'
-  if (d.rol === 'empleado' && !d.hoteles.length) return 'Elegí al menos un hotel donde trabaja.'
+  if ((d.rol === 'empleado' || d.grupo) && !d.hoteles.length) return 'Elegí al menos un hotel donde trabaja.'
   return null
 }
 
