@@ -9,6 +9,7 @@ import { fmtHoras } from '@/lib/estructura'
 import CodigoChip from '@/components/CodigoChip'
 import BotonImprimir from '@/components/BotonImprimir'
 import { EncabezadoReporte, TarjetasReporte } from '@/components/reporte/Reporte'
+import PieImpresion from '@/components/reporte/PieImpresion'
 
 export const metadata = { title: 'Cronograma' }
 
@@ -104,7 +105,7 @@ export default async function Cronograma({ searchParams }) {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 print:pb-8">
       <EncabezadoReporte titulo={`Cronograma · ${nombre}`} detalle={`${mes.titulo}${empleado.grupo ? ` · ${empleado.grupo === 'Mucama' ? 'Housekeeping' : 'Conserje'}` : ''}`} />
 
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
@@ -266,6 +267,8 @@ export default async function Cronograma({ searchParams }) {
           <p className="text-sm text-suave">No hay cambios, avisos ni solicitudes en este mes.</p>
         )}
       </section>
+
+      <PieImpresion />
     </div>
   )
 }
