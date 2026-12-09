@@ -53,31 +53,19 @@ export default async function Estructura({ searchParams }) {
   const totalGeneral = filas.reduce((s, p) => s + totalHoras(horas[p.id]), 0)
   const sugerido = PALETA[(perfiles?.length || 0) % PALETA.length]
 
-  // ---- Reporte imprimible ----
-  const nombreHotelSel = lista.find((h) => h.id === hotelSel)?.nombre
+  // ---- Reporte imprimible: una hoja por hotel ----
+  const hotelesVista = hotelSel ? lista.filter((h) => h.id === hotelSel) : lista
   const filtrosTexto = [
-    `Hotel: ${nombreHotelSel || 'todos'}`,
     `Grupo: ${grupoSel === 'Conserje' ? 'conserjes' : grupoSel === 'Mucama' ? 'housekeeping' : 'todos'}`,
     `Estado: ${estadoSel === 'activos' ? 'activos' : estadoSel === 'inactivos' ? 'inactivos' : 'todos'}`,
   ].join(' · ')
-  const activos = filas.filter((p) => p.activo).length
-  const sinHotelCant = conHoteles ? filas.filter((p) => p.activo && !(hotelesDe[p.id]?.size > 0)).length : 0
-  const diasTotales = filas.reduce((s, p) => s + (dias[p.id] || 0), 0)
   const hotelesTexto = (p) => {
     const ids = lista.filter((h) => hotelesDe[p.id]?.has(h.id)).map((h) => h.nombre)
     return ids.length ? ids.join(' y ') : '–'
   }
-  const tarjetas = [
-    { etiqueta: 'Personas', valor: filas.length, nota: `${activos} activas · ${filas.length - activos} inactivas` },
-    { etiqueta: 'Horas del mes', valor: fmtHoras(totalGeneral), nota: `${diasTotales} días trabajados` },
-    ...lista.map((h) => ({ etiqueta: `Horas ${h.nombre}`, valor: fmtHoras(totalPorHotel[h.id]) })),
-    ...(conHoteles ? [{ etiqueta: 'Activos sin hotel', valor: sinHotelCant, nota: 'no aparecen en la carga', tono: sinHotelCant ? 'alerta' : 'ok' }] : []),
-  ]
 
   return (
     <div className="space-y-6">
-      <EncabezadoReporte titulo={`Estructura de personal · horas de ${mes.titulo}`} detalle={filtrosTexto} />
-      <TarjetasReporte items={tarjetas} />
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <h1 className="text-2xl font-bold">Estructura</h1>
         <div className="flex flex-wrap gap-2">
@@ -236,47 +224,73 @@ export default async function Estructura({ searchParams }) {
         <p className="panel p-4 text-sm">No hay empleados con esos filtros.</p>
       )}
 
-      {filas.length ? (
-        <section aria-label="Personal" className="hidden print:block">
-          <table className="w-full border-collapse text-[10px]">
-            <thead>
-              <tr className="bg-papel text-left">
-                <th className="border border-linea px-2 py-1">Empleado</th>
-                <th className="border border-linea px-2 py-1">Función</th>
-                <th className="border border-linea px-2 py-1">Hoteles</th>
-                <th className="border border-linea px-2 py-1 text-center">Estado</th>
-                {lista.map((h) => <th key={h.id} className="border border-linea px-2 py-1 text-right">Hs {h.nombre}</th>)}
-                <th className="border border-linea px-2 py-1 text-right">Total hs</th>
-                <th className="border border-linea px-2 py-1 text-right">Días</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filas.map((p) => (
-                <tr key={p.id} className={p.activo ? '' : 'text-suave'}>
-                  <td className="border border-linea px-2 py-1">
-                    <span style={{ background: p.color, color: contraste(p.color) }} className="mr-1.5 inline-flex min-w-[1.4rem] justify-center rounded-full px-1.5 text-[9px] font-semibold">{p.legajo || '–'}</span>
-                    {p.apellido_nombre}
-                  </td>
-                  <td className="border border-linea px-2 py-1">{funcionTexto(p)}</td>
-                  <td className="border border-linea px-2 py-1">{hotelesTexto(p)}</td>
-                  <td className="border border-linea px-2 py-1 text-center">{p.activo ? 'Activo' : 'Inactivo'}</td>
-                  {lista.map((h) => <td key={h.id} className="border border-linea px-2 py-1 text-right tabular-nums">{fmtHoras(horas[p.id]?.[h.id])}</td>)}
-                  <td className="border border-linea px-2 py-1 text-right font-bold tabular-nums">{fmtHoras(totalHoras(horas[p.id]))}</td>
-                  <td className="border border-linea px-2 py-1 text-right tabular-nums">{dias[p.id] || 0}</td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr className="bg-papel font-bold">
-                <td className="border border-linea px-2 py-1" colSpan={4}>Total ({filas.length})</td>
-                {lista.map((h) => <td key={h.id} className="border border-linea px-2 py-1 text-right tabular-nums">{fmtHoras(totalPorHotel[h.id])}</td>)}
-                <td className="border border-linea px-2 py-1 text-right tabular-nums">{fmtHoras(totalGeneral)}</td>
-                <td className="border border-linea px-2 py-1 text-right tabular-nums">{diasTotales}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </section>
-      ) : null}
+      {/* Solo se ve al imprimir: una hoja por hotel, con sus propias tarjetas */}
+      <div className="hidden print:block">
+        {hotelesVista.map((h, i) => {
+          const gente = filas.filter((p) => trabajaEn(p, h.id))
+          const activas = gente.filter((p) => p.activo).length
+          const horasHotel = gente.reduce((t, p) => t + (horas[p.id]?.[h.id] || 0), 0)
+          const horasTodas = gente.reduce((t, p) => t + totalHoras(horas[p.id]), 0)
+          const diasHotel = gente.reduce((t, p) => t + (dias[p.id] || 0), 0)
+          const conserjes = gente.filter((p) => p.grupo === 'Conserje' || p.tambien_conserje).length
+          const housekeeping = gente.filter((p) => p.grupo === 'Mucama').length
+          return (
+            <section key={h.id} aria-label={h.nombre} className={`space-y-3 ${i ? 'break-before-page' : ''}`}>
+              <EncabezadoReporte titulo={`${h.nombre} · Estructura de personal · horas de ${mes.titulo}`} detalle={filtrosTexto} />
+              <TarjetasReporte
+                items={[
+                  { etiqueta: 'Personas', valor: gente.length, nota: `${activas} activas · ${gente.length - activas} inactivas` },
+                  { etiqueta: `Horas en ${h.nombre}`, valor: fmtHoras(horasHotel), nota: 'del mes' },
+                  { etiqueta: 'Conserjes', valor: conserjes, nota: 'incluye housekeeping que cubre' },
+                  { etiqueta: 'Housekeeping', valor: housekeeping },
+                ]}
+              />
+              {gente.length ? (
+                <table className="w-full border-collapse text-[10px]">
+                  <thead>
+                    <tr className="bg-papel text-left">
+                      <th className="border border-linea px-2 py-1">Empleado</th>
+                      <th className="border border-linea px-2 py-1">Función</th>
+                      <th className="border border-linea px-2 py-1">Hoteles</th>
+                      <th className="border border-linea px-2 py-1 text-center">Estado</th>
+                      <th className="border border-linea px-2 py-1 text-right">Hs {h.nombre}</th>
+                      <th className="border border-linea px-2 py-1 text-right">Total hs</th>
+                      <th className="border border-linea px-2 py-1 text-right">Días</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {gente.map((p) => (
+                      <tr key={p.id} className={p.activo ? '' : 'text-suave'}>
+                        <td className="border border-linea px-2 py-1">
+                          <span style={{ background: p.color, color: contraste(p.color) }} className="mr-1.5 inline-flex min-w-[1.4rem] justify-center rounded-full px-1.5 text-[9px] font-semibold">{p.legajo || '–'}</span>
+                          {p.apellido_nombre}
+                        </td>
+                        <td className="border border-linea px-2 py-1">{funcionTexto(p)}</td>
+                        <td className="border border-linea px-2 py-1">{hotelesTexto(p)}</td>
+                        <td className="border border-linea px-2 py-1 text-center">{p.activo ? 'Activo' : 'Inactivo'}</td>
+                        <td className="border border-linea px-2 py-1 text-right tabular-nums">{fmtHoras(horas[p.id]?.[h.id])}</td>
+                        <td className="border border-linea px-2 py-1 text-right font-bold tabular-nums">{fmtHoras(totalHoras(horas[p.id]))}</td>
+                        <td className="border border-linea px-2 py-1 text-right tabular-nums">{dias[p.id] || 0}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-papel font-bold">
+                      <td className="border border-linea px-2 py-1" colSpan={4}>Total ({gente.length})</td>
+                      <td className="border border-linea px-2 py-1 text-right tabular-nums">{fmtHoras(horasHotel)}</td>
+                      <td className="border border-linea px-2 py-1 text-right tabular-nums">{fmtHoras(horasTodas)}</td>
+                      <td className="border border-linea px-2 py-1 text-right tabular-nums">{diasHotel}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              ) : (
+                <p className="text-xs text-suave">No hay personas de este hotel con esos filtros.</p>
+              )}
+              <p className="text-[9px] text-suave">«Total hs» y «Días» suman todos los hoteles donde trabaja la persona en el mes.</p>
+            </section>
+          )
+        })}
+      </div>
 
       <details className="panel p-4 print:hidden">
         <summary className="cursor-pointer font-semibold">Agregar empleado</summary>
