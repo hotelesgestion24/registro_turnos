@@ -32,7 +32,7 @@ async function cargar(supabase, mes, hotelId, grupo) {
   let empleados = []
   if (!ids || ids.length) {
     // En la grilla de conserjes también aparecen las mucamas marcadas como "también conserje"
-    let consulta = supabase.from('perfiles').select('id,legajo,alias,apellido_nombre,color,grupo').eq('rol', 'empleado').eq('activo', true)
+    let consulta = supabase.from('perfiles').select('id,legajo,alias,apellido_nombre,color,grupo').eq('activo', true)
     consulta = grupo === 'Conserje'
       ? consulta.or('grupo.eq.Conserje,and(grupo.eq.Mucama,tambien_conserje.eq.true)')
       : consulta.eq('grupo', grupo)
