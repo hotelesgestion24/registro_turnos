@@ -28,7 +28,7 @@ export default async function Cronograma({ searchParams }) {
     const { data } = await supabase
       .from('perfiles')
       .select('id,legajo,alias,apellido_nombre,grupo,activo')
-      .eq('rol', 'empleado')
+      .or('rol.eq.empleado,grupo.not.is.null')
       .order('legajo', { ascending: true, nullsFirst: false })
     lista = data || []
     empleado = lista.find((e) => e.id === searchParams?.empleado) || lista.find((e) => e.activo) || lista[0] || null
