@@ -21,12 +21,17 @@ export function EncabezadoReporte({ titulo, detalle }) {
 export function TarjetasReporte({ items }) {
   const tono = { ok: 'border-ok', alerta: 'border-alerta' }
   return (
-    <section aria-label="Indicadores" className="hidden grid-cols-4 gap-2 print:grid">
+    // Todas las tarjetas van en una sola línea: una columna por tarjeta, del mismo ancho
+    <section
+      aria-label="Indicadores"
+      className="hidden gap-1.5 print:grid"
+      style={{ gridTemplateColumns: `repeat(${items.length || 1}, minmax(0, 1fr))` }}
+    >
       {items.map((it) => (
-        <div key={it.etiqueta} className={`break-inside-avoid rounded-lg border-2 bg-white px-3 py-2 ${tono[it.tono] || 'border-linea'}`}>
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-suave">{it.etiqueta}</p>
-          <p className="text-2xl font-bold leading-tight tabular-nums">{it.valor}</p>
-          {it.nota ? <p className="text-[10px] leading-tight text-suave">{it.nota}</p> : null}
+        <div key={it.etiqueta} className={`min-w-0 break-inside-avoid rounded-lg border-2 bg-white px-2 py-1 ${tono[it.tono] || 'border-linea'}`}>
+          <p className="text-[8px] font-semibold uppercase leading-tight tracking-wide text-suave">{it.etiqueta}</p>
+          <p className="text-lg font-bold leading-tight tabular-nums">{it.valor}</p>
+          {it.nota ? <p className="text-[8px] leading-tight text-suave">{it.nota}</p> : null}
         </div>
       ))}
     </section>
