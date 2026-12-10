@@ -39,10 +39,10 @@ body {
   }
 }
 
-/* Impresión / PDF: hoja A4 apaisada y colores tal como se ven en pantalla */
+/* Impresión / PDF: hoja apaisada del tamaño que se elija (A4, Carta, Legal, A3...) y colores tal como se ven en pantalla */
 @page {
-  size: A4 landscape;
-  margin: 10mm;
+  size: landscape;
+  margin: 8mm;
 }
 @media print {
   html,
@@ -54,5 +54,409 @@ body {
   tr,
   li {
     break-inside: avoid;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Hoja de impresión (Resumen y Cronograma)
+   Cada reporte ocupa EXACTAMENTE una hoja. Todo se mide con unidades de la página (vh / vw), así
+   que el mismo diseño se reduce o se agranda solo según el tamaño de papel y la orientación.
+   --u = unidad base de la hoja (el menor entre 1 % del alto y 0,58 % del ancho).
+   --------------------------------------------------------------------------------------------- */
+.solo-impresion,
+.hoja-pie {
+  display: none;
+}
+
+@media print {
+  .hoja {
+    --u: min(1vh, 0.58vw);
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--u) * 1);
+    height: calc(100vh - 2px);
+    max-height: calc(100vh - 2px);
+    margin: 0 !important;
+    overflow: hidden;
+    break-inside: avoid;
+    color: #16213a;
+    font-family: var(--font-sans), system-ui, sans-serif;
+  }
+  .hoja ~ .hoja {
+    break-before: page;
+  }
+  .hoja *,
+  .hoja *::before,
+  .hoja *::after {
+    box-sizing: border-box;
+  }
+  .hoja p,
+  .hoja h1,
+  .hoja h2,
+  .hoja ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* Encabezado */
+  .hoja-enc {
+    flex: none;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 2vw;
+    padding-bottom: calc(var(--u) * 0.6);
+    border-bottom: 2px solid #16213a;
+  }
+  .hoja-sup {
+    font-size: calc(var(--u) * 1);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #5b667c;
+  }
+  .hoja-enc h1 {
+    font-size: calc(var(--u) * 2.6);
+    font-weight: 700;
+    line-height: 1.1;
+  }
+  .hoja-det {
+    margin-top: calc(var(--u) * 0.2) !important;
+    font-size: calc(var(--u) * 1.3);
+  }
+  .hoja-emi {
+    font-size: calc(var(--u) * 1.1);
+    color: #5b667c;
+    white-space: nowrap;
+  }
+
+  /* Tarjetas: todas en una sola línea */
+  .hoja-tarjetas {
+    flex: none;
+    display: grid;
+    gap: calc(var(--u) * 0.6);
+  }
+  .hoja-tarjeta {
+    min-width: 0;
+    padding: calc(var(--u) * 0.5) calc(var(--u) * 0.8);
+    border: 2px solid #d9dee7;
+    border-radius: calc(var(--u) * 0.8);
+    background: #fff;
+  }
+  .hoja-tarjeta.ok {
+    border-color: #1b7f4b;
+  }
+  .hoja-tarjeta.alerta {
+    border-color: #b3261e;
+  }
+  .hoja-tarjeta .et {
+    font-size: calc(var(--u) * 0.95);
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: #5b667c;
+  }
+  .hoja-tarjeta .va {
+    font-size: calc(var(--u) * 2.4);
+    font-weight: 700;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  .hoja-tarjeta .no {
+    font-size: calc(var(--u) * 0.95);
+    line-height: 1.15;
+    color: #5b667c;
+  }
+
+  /* Cuerpo: reparte el alto que queda */
+  .hoja-cuerpo {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--u) * 1);
+  }
+  .hoja-grupo {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--u) * 0.4);
+  }
+  .hoja-grupo > h2 {
+    flex: none;
+    font-size: calc(var(--u) * 1.6);
+    font-weight: 700;
+  }
+  .hoja-nota {
+    flex: none;
+    font-size: calc(var(--u) * 1);
+    color: #5b667c;
+  }
+  .hoja-pie {
+    display: block;
+    flex: none;
+    padding-top: calc(var(--u) * 0.4);
+    border-top: 1px solid #d9dee7;
+    text-align: right;
+    font-size: calc(var(--u) * 1);
+    color: #5b667c;
+  }
+
+  /* Resumen: matriz día × hora. La letra se calcula con la cantidad de filas para que todo entre en la hoja */
+  .hoja-matriz {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .hoja-matriz table {
+    width: 100%;
+    height: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-size: min(
+      calc((100vh - var(--u) * var(--reserva, 24)) / var(--filas, 34) * 0.56),
+      calc(100vw / var(--cols, 32) / 2.9)
+    );
+  }
+  .hoja-matriz th,
+  .hoja-matriz td {
+    padding: 0;
+    overflow: hidden;
+    border: 0.4px solid #d9dee7;
+    text-align: center;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .hoja-matriz thead th {
+    background: #f5f6f8;
+    font-weight: 700;
+  }
+  .hoja-matriz thead th.dom {
+    background: #ffe4e6;
+  }
+  .hoja-matriz thead .s {
+    display: block;
+    font-size: 0.62em;
+    font-weight: 400;
+    color: #5b667c;
+  }
+  .hoja-matriz tbody th {
+    background: #fff;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .hoja-matriz tbody th small {
+    font-size: 0.7em;
+    font-weight: 400;
+    color: #5b667c;
+  }
+  .hoja-matriz td.sin {
+    background: #fff1f2;
+  }
+  .hoja-matriz th:first-child {
+    width: 6.5%;
+  }
+  .hoja-chip {
+    display: inline-block;
+    padding: 0 0.22em;
+    border: 0.12em solid transparent;
+    border-radius: 0.25em;
+    font-weight: 600;
+    line-height: 1.1;
+  }
+  .hoja-chip.cambiado {
+    border-color: #000;
+    font-weight: 800;
+  }
+  .hoja-refs {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(var(--u) * 0.35);
+    font-size: calc(var(--u) * 1);
+  }
+  .hoja-refs li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    padding: 0 0.7em 0 0.2em;
+    border: 1px solid #d9dee7;
+    border-radius: 99px;
+    background: #fff;
+  }
+  .hoja-refs li span {
+    min-width: 1.6em;
+    padding: 0 0.4em;
+    border-radius: 99px;
+    text-align: center;
+    font-weight: 600;
+  }
+
+  /* Cronograma: calendario del mes */
+  .hoja-cal {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--u) * 0.3);
+  }
+  .cal-semana {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: calc(var(--u) * 0.3);
+    text-align: center;
+    font-size: calc(var(--u) * 1.1);
+    font-weight: 600;
+    color: #5b667c;
+  }
+  .cal-grilla {
+    flex: 1 1 0;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-rows: repeat(var(--semanas, 5), minmax(0, 1fr));
+    gap: calc(var(--u) * 0.3);
+  }
+  .cal-celda {
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    padding: calc(var(--u) * 0.4) calc(var(--u) * 0.5);
+    border: 1px solid #d9dee7;
+    border-radius: calc(var(--u) * 0.5);
+    background: #fff;
+  }
+  .cal-celda.dom {
+    background: #fff1f2;
+  }
+  .cal-vacia {
+    border: 0;
+    background: none;
+  }
+  .cal-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: calc(var(--u) * 1.5);
+    font-weight: 500;
+    color: #5b667c;
+    line-height: 1.1;
+  }
+  .cal-marcas {
+    display: flex;
+    gap: calc(var(--u) * 0.25);
+  }
+  .cal-marcas i {
+    width: calc(var(--u) * 0.9);
+    height: calc(var(--u) * 0.9);
+    border-radius: 50%;
+    background: #000;
+  }
+  .cal-marcas i.pendiente {
+    background: #f59e0b;
+  }
+  .cal-marcas i.aviso {
+    background: #0e6b63;
+  }
+  .cal-turno {
+    margin-top: calc(var(--u) * 0.2);
+    line-height: 1.1;
+  }
+  .hoja-cod {
+    display: inline-block;
+    min-width: 2.4em;
+    padding: 0.1em 0.45em;
+    border: 0.18em solid transparent;
+    border-radius: 0.3em;
+    text-align: center;
+    font-size: calc(var(--u) * 2.1);
+    font-weight: 700;
+    line-height: 1.1;
+  }
+  .hoja-cod.cambiado {
+    border-color: #000;
+  }
+  .cal-det {
+    display: block;
+    overflow: hidden;
+    font-size: calc(var(--u) * 1.25);
+    line-height: 1.15;
+    color: #5b667c;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cal-lib,
+  .cal-sin {
+    margin-top: calc(var(--u) * 0.3) !important;
+    font-size: calc(var(--u) * 1);
+    font-weight: 600;
+    color: #5b667c;
+  }
+  .cal-sin {
+    font-weight: 400;
+    opacity: 0.7;
+  }
+  .hoja-leyenda {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: calc(var(--u) * 0.3) calc(var(--u) * 1.2);
+    font-size: calc(var(--u) * 1);
+    color: #5b667c;
+  }
+  .hoja-leyenda li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+  }
+  .hoja-leyenda .hoja-cod {
+    min-width: 0;
+    padding: 0.05em 0.4em;
+    font-size: calc(var(--u) * 1);
+  }
+  .hoja-leyenda i {
+    width: 0.9em;
+    height: 0.9em;
+    border-radius: 50%;
+    background: #000;
+  }
+  .hoja-leyenda i.pendiente {
+    background: #f59e0b;
+  }
+  .hoja-leyenda i.aviso {
+    background: #0e6b63;
+  }
+  .hoja-nov {
+    flex: none;
+  }
+  .hoja-nov h2 {
+    margin-bottom: calc(var(--u) * 0.3) !important;
+    font-size: calc(var(--u) * 1.5);
+    font-weight: 700;
+  }
+  .hoja-nov ul {
+    column-gap: calc(var(--u) * 1.2);
+    font-size: calc(var(--u) * 1);
+    line-height: 1.2;
+  }
+  .hoja-nov li {
+    break-inside: avoid;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    margin-bottom: calc(var(--u) * 0.3);
+  }
+  .hoja-nov li b {
+    margin-right: 0.4em;
+    padding: 0 0.5em;
+    border-radius: 99px;
+    font-size: 0.9em;
+    font-weight: 600;
+    background: #e5e7eb;
   }
 }
