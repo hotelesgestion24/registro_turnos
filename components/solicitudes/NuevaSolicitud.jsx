@@ -24,7 +24,7 @@ export default function NuevaSolicitud(props) {
   )
 }
 
-function Formulario({ esAdmin, yo, usuarios, empleados, hoteles, codigos, proximos, alExito }) {
+function Formulario({ esAdmin, yo, personas, hoteles, codigos, proximos, alExito }) {
   const [clase, setClase] = useState('solicitud')
   const [motivo, setMotivo] = useState('')
   const [dest, setDest] = useState([''])
@@ -35,7 +35,11 @@ function Formulario({ esAdmin, yo, usuarios, empleados, hoteles, codigos, proxim
 
   const motivos = Object.entries(MOTIVOS).filter(([, m]) => m.clase === clase && (esAdmin || m.origen === 'empleado'))
   const m = MOTIVOS[motivo]
-  const grupoResp = empleados.find((e) => e.id === resp)?.grupo || (esAdmin ? null : yo.grupo)
+  // Personas del hotel elegido (ya vienen ordenadas por ID): administración + conserjes y housekeeping asignados
+  const hotelN = Number(hotel)
+  const empleados = personas.filter((p) => p.grupo && p.hoteles.includes(hotelN))
+  const usuarios = personas.filter((p) => p.rol === 'admin' || p.hoteles.includes(hotelN))
+  const grupoResp = personas.find((e) => e.id === resp)?.grupo || (esAdmin ? null : yo.grupo)
   const codigosHotel = codigos.filter(
     (c) => c.hotel_id === Number(hotel) && (!grupoResp || c.grupo === 'Ambos' || c.grupo === grupoResp)
   )
@@ -43,6 +47,15 @@ function Formulario({ esAdmin, yo, usuarios, empleados, hoteles, codigos, proxim
   const nombreCodigo = Object.fromEntries(codigos.map((c) => [`${c.hotel_id}|${c.codigo}`, c.descripcion]))
   const nombreHotel = Object.fromEntries(hoteles.map((h) => [h.id, h.nombre]))
   const etiqueta = (u) => `${u.legajo ? `${u.legajo} · ` : ''}${u.apellido_nombre}${u.rol === 'admin' ? ' (administración)' : ''}`
+
+  function cambiarHotel(v) {
+    const n = Number(v)
+    setHotel(v)
+    setCo('')
+    // Si lo elegido no pertenece al hotel nuevo, se limpia
+    setDest(dest.map((x) => (personas.some((p) => p.id === x && (p.rol === 'admin' || p.hoteles.includes(n))) ? x : '')))
+    if (esAdmin && !personas.some((p) => p.id === resp && p.grupo && p.hoteles.includes(n))) setResp('')
+  }
 
   function elegirProximo(v) {
     if (!v) return
@@ -121,7 +134,7 @@ function Formulario({ esAdmin, yo, usuarios, empleados, hoteles, codigos, proxim
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="s-hotel" className="etiqueta">Hotel</label>
-          <select id="s-hotel" name="hotel_id" required value={hotel} onChange={(e) => { setHotel(e.target.value); setCo('') }} className="campo">
+          <select id="s-hotel" name="hotel_id" required value={hotel} onChange={(e) => cambiarHotel(e.target.value)} className="campo">
             {hoteles.map((h) => <option key={h.id} value={h.id}>{h.nombre}</option>)}
           </select>
         </div>
@@ -139,7 +152,7 @@ function Formulario({ esAdmin, yo, usuarios, empleados, hoteles, codigos, proxim
         <div>
           <label htmlFor="s-rem" className="etiqueta">Remitente</label>
           {esAdmin ? (
-            <select id="s-rem" name="remitente" defaultValue={yo.id} className="campo">
+            <select id="s-rem" key={hotel} name="remitente" defaultValue={yo.id} className="campo">
               {usuarios.map((u) => <option key={u.id} value={u.id}>{etiqueta(u)}</option>)}
             </select>
           ) : (
@@ -196,7 +209,7 @@ function Formulario({ esAdmin, yo, usuarios, empleados, hoteles, codigos, proxim
 
           <div>
             <label htmlFor="s-rem2" className="etiqueta">Reemplazante a permutar{m?.reemplazante ? '' : ' (opcional)'}</label>
-            <select id="s-rem2" name="reemplazante" required={!!m?.reemplazante} defaultValue="" className="campo">
+            <select id="s-rem2" key={`${hotel}-${resp}`} name="reemplazante" required={!!m?.reemplazante} defaultValue="" className="campo">
               <option value="">{m?.reemplazante ? 'Elegí una persona' : 'Sin reemplazante'}</option>
               {reemplazantes.map((e) => <option key={e.id} value={e.id}>{e.legajo ? `${e.legajo} · ` : ''}{e.apellido_nombre}</option>)}
             </select>
