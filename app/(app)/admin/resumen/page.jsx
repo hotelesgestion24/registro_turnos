@@ -1,9 +1,10 @@
+import { Fragment } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import { contraste, diaSemana, fechaDia, horaDe, parseMes, sumarDias, DIAS_SEMANA } from '@/lib/turnos'
 import Filtros from '@/components/Filtros'
 import { idsAsignados, traerTodo } from '@/lib/consultas'
 import BotonImprimir from '@/components/BotonImprimir'
-import { EncabezadoReporte, TarjetasReporte } from '@/components/reporte/Reporte'
+import HojaImpresion from '@/components/reporte/HojaImpresion'
 import { fmtHoras } from '@/lib/estructura'
 
 export const metadata = { title: 'Resumen' }
@@ -162,6 +163,64 @@ function Matriz({ d, mes, dias }) {
   )
 }
 
+// ---- Impresión: una hoja por hotel, ajustada al tamaño de papel elegido ----
+
+// En housekeeping se recortan las horas vacías del principio y del final del día (en conserjes se ven todas,
+// porque una hora vacía es una hora sin cobertura). Así entran más filas legibles en la hoja.
+function horasImpresion(d, mes, dias) {
+  if (d.grupo === 'Conserje') return d.horas
+  const usada = (h) => dias.some((dia) => (d.matriz[fechaDia(mes.clave, dia)]?.[h] || []).length > 0)
+  const con = d.horas.filter(usada)
+  if (!con.length) return d.horas
+  return d.horas.filter((h) => h >= con[0] && h <= con[con.length - 1])
+}
+
+function MatrizImpresion({ d, mes, dias, horas }) {
+  const { grupo, matriz } = d
+  return (
+    <div className="hoja-matriz">
+      <table>
+        <thead>
+          <tr>
+            <th>Hora</th>
+            {dias.map((dia) => {
+              const f = fechaDia(mes.clave, dia)
+              return (
+                <th key={dia} className={diaSemana(f) === 0 ? 'dom' : ''}>
+                  {dia}
+                  <span className="s">{DIAS_SEMANA[diaSemana(f)]}</span>
+                </th>
+              )
+            })}
+          </tr>
+        </thead>
+        <tbody>
+          {horas.map((h) => (
+            <tr key={h}>
+              <th>
+                {p2(h % 24)}:00{h >= 24 ? <small> +1</small> : null}
+              </th>
+              {dias.map((dia) => {
+                const lista = (matriz[fechaDia(mes.clave, dia)]?.[h] || []).slice().sort((a, b) => a.legajo - b.legajo)
+                return (
+                  <td key={dia} className={!lista.length && grupo === 'Conserje' ? 'sin' : ''}>
+                    {lista.map((x, i) => (
+                      <span key={i} className={`hoja-chip${x.cambiado ? ' cambiado' : ''}`} style={{ background: x.color, color: contraste(x.color) }}>
+                        {x.legajo}
+                        {x.cambiado ? '*' : ''}
+                      </span>
+                    ))}
+                  </td>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 export default async function Resumen({ searchParams }) {
   const supabase = createClient()
   const mes = parseMes(searchParams?.mes)
@@ -203,7 +262,7 @@ export default async function Resumen({ searchParams }) {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 print:!mt-0">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <h1 className="text-2xl font-bold">Resumen de cobertura</h1>
         <BotonImprimir />
@@ -215,43 +274,74 @@ export default async function Resumen({ searchParams }) {
         llevan borde grueso, negrita y asterisco (*). Las horas sin conserje se marcan en rojo claro.
       </p>
 
-      {/* Al imprimir o guardar en PDF: una hoja por hotel, con sus propias tarjetas */}
-      {hotelesVista.map((h, i) => {
+      {hotelesVista.map((h) => {
         const ds = datos.filter((d) => d.hotel.id === h.id)
+
+        // Datos de la hoja impresa de este hotel
+        const horasPor = ds.map((d) => horasImpresion(d, mes, dias))
+        const filas = horasPor.reduce((t, hs) => t + hs.length + 1, 0)
+        const gente = [...new Map(ds.flatMap((d) => d.visibles).map((e) => [e.id, e])).values()].sort(
+          (a, b) => (a.legajo ?? 1e9) - (b.legajo ?? 1e9)
+        )
+        const lineasRefs = Math.ceil(gente.length / 11)
+        const reserva = 21 + lineasRefs * 1.7 + (ds.length > 1 ? ds.length * 2.3 + 1 : 0)
+
         return (
-          <div key={h.id} className={`space-y-5 print:space-y-3 ${i ? 'print:break-before-page' : ''}`}>
-            <EncabezadoReporte
+          <Fragment key={h.id}>
+            {/* Pantalla */}
+            <div className="space-y-5 print:hidden">
+              {ds.map((d) => (
+                <section key={`${d.hotel.id}-${d.grupo}`} aria-label={titulo(d)} className="space-y-3">
+                  {unica ? null : <h2 className="text-lg font-bold">{titulo(d)}</h2>}
+                  <Matriz d={d} mes={mes} dias={dias} />
+                  <div>
+                    <h3 className="mb-2 text-sm font-semibold">Referencias{unica ? '' : ` · ${titulo(d)}`}</h3>
+                    <ul className="flex flex-wrap gap-2 text-xs">
+                      {d.visibles.map((e) => (
+                        <li key={e.id} className="flex items-center gap-1.5 rounded-full border border-linea bg-white py-1 pl-1 pr-3">
+                          <span style={{ background: e.color, color: contraste(e.color) }} className="inline-flex min-w-[1.6rem] items-center justify-center rounded-full px-1.5 py-0.5 font-semibold">
+                            {e.legajo}
+                          </span>
+                          {e.alias || e.apellido_nombre}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </section>
+              ))}
+            </div>
+
+            {/* Impresión / PDF: una sola hoja por hotel, del tamaño de papel que se elija */}
+            <HojaImpresion
               titulo={`${h.nombre} · Resumen de cobertura · ${mes.titulo}`}
               detalle={ds.map((d) => NOMBRE_GRUPO[d.grupo]).join(' y ')}
-            />
-            <TarjetasReporte items={tarjetasDe(ds)} />
-
-            {ds.map((d) => (
-              <section key={`${d.hotel.id}-${d.grupo}`} aria-label={titulo(d)} className="space-y-3 print:break-inside-avoid">
-                {unica ? null : <h2 className="text-lg font-bold print:text-sm">{titulo(d)}</h2>}
-                <Matriz d={d} mes={mes} dias={dias} />
-                <div>
-                  <h3 className="mb-2 text-sm font-semibold print:mb-1 print:text-[10px]">Referencias{unica ? '' : ` · ${titulo(d)}`}</h3>
-                  <ul className="flex flex-wrap gap-2 text-xs print:gap-1 print:text-[9px]">
-                    {d.visibles.map((e) => (
-                      <li key={e.id} className="flex items-center gap-1.5 rounded-full border border-linea bg-white py-1 pl-1 pr-3 print:py-0">
-                        <span style={{ background: e.color, color: contraste(e.color) }} className="inline-flex min-w-[1.6rem] items-center justify-center rounded-full px-1.5 py-0.5 font-semibold print:min-w-0 print:py-0">
-                          {e.legajo}
-                        </span>
-                        {e.alias || e.apellido_nombre}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </section>
-            ))}
-            <p className="hidden text-[9px] text-suave print:block">
-              Cada número es el ID de quien cubre esa hora. Los turnos con * fueron modificados por un cambio aceptado. Las horas sin conserje se marcan en rojo claro.
-            </p>
-          </div>
+              tarjetas={tarjetasDe(ds)}
+              filas={filas}
+              columnas={dias.length + 1}
+              reserva={reserva}
+            >
+              {ds.map((d, i) => (
+                <section key={d.grupo} className="hoja-grupo" style={{ flexGrow: horasPor[i].length + 1 }}>
+                  {ds.length > 1 ? <h2>{NOMBRE_GRUPO[d.grupo]}</h2> : null}
+                  <MatrizImpresion d={d} mes={mes} dias={dias} horas={horasPor[i]} />
+                </section>
+              ))}
+              <ul className="hoja-refs" aria-label="Referencias">
+                {gente.map((e) => (
+                  <li key={e.id}>
+                    <span style={{ background: e.color, color: contraste(e.color) }}>{e.legajo}</span>
+                    {e.alias || e.apellido_nombre}
+                  </li>
+                ))}
+              </ul>
+              <p className="hoja-nota">
+                Cada número es el ID de quien cubre esa hora. Los turnos con * fueron modificados por un cambio aceptado. Las horas sin conserje se marcan en rojo claro.
+              </p>
+            </HojaImpresion>
+          </Fragment>
         )
       })}
-      {!datos.some((d) => d.hayCambios) ? <p className="text-xs text-suave">No hay cambios aceptados en este mes.</p> : null}
+      {!datos.some((d) => d.hayCambios) ? <p className="text-xs text-suave print:hidden">No hay cambios aceptados en este mes.</p> : null}
     </div>
   )
 }
