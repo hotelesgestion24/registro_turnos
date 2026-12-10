@@ -6,8 +6,8 @@ const formato = new Intl.DateTimeFormat('es-AR', {
   day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
 })
 
-// Pie del reporte: fecha y hora en que se imprime. Solo se ve al imprimir o guardar como PDF,
-// abajo de cada hoja. Se actualiza justo antes de abrir la ventana de impresión.
+// Pie del reporte: fecha y hora en que se imprime. Va al final de la hoja (dentro de <HojaImpresion pie={...}>)
+// y solo se ve al imprimir o guardar como PDF. Se actualiza justo antes de abrir la ventana de impresión.
 export default function PieImpresion() {
   const ref = useRef(null)
   useEffect(() => {
@@ -19,7 +19,7 @@ export default function PieImpresion() {
     return () => window.removeEventListener('beforeprint', poner)
   }, [])
   return (
-    <p className="hidden border-t border-linea bg-white pt-1 text-right text-[9px] text-suave print:fixed print:inset-x-0 print:bottom-0 print:block">
+    <p className="hoja-pie">
       Fecha y hora de impresión: <span ref={ref} />
     </p>
   )
