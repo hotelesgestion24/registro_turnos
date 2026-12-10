@@ -8,7 +8,7 @@ import { ESTADOS_SOLICITUD, textoNovedad } from '@/lib/cambios'
 import { fmtHoras } from '@/lib/estructura'
 import CodigoChip from '@/components/CodigoChip'
 import BotonImprimir from '@/components/BotonImprimir'
-import { EncabezadoReporte, TarjetasReporte } from '@/components/reporte/Reporte'
+import HojaImpresion from '@/components/reporte/HojaImpresion'
 import PieImpresion from '@/components/reporte/PieImpresion'
 
 export const metadata = { title: 'Cronograma' }
@@ -104,9 +104,100 @@ export default async function Cronograma({ searchParams }) {
     { etiqueta: 'Novedades', valor: novedades.length, nota: `${total.cambios} ${total.cambios === 1 ? 'día modificado' : 'días modificados'} por cambios` },
   ]
 
+  // ---- Hoja impresa: una sola página, del tamaño de papel que se elija ----
+  const semanas = Math.ceil(celdas.length / 7)
+  const MAX_NOV = 24
+  const novImp = novedades.slice(0, MAX_NOV)
+  const columnasNov = novImp.length > 12 ? 3 : novImp.length > 4 ? 2 : 1
+  const detalleHoja = `${mes.titulo}${empleado.grupo ? ` · ${empleado.grupo === 'Mucama' ? 'Housekeeping' : 'Conserje'}` : ''}`
+  const LEYENDA = [
+    [{ horas: 8, desde: '07:00' }, 'M', 'mañana'],
+    [{ horas: 8, desde: '15:00' }, 'T', 'tarde'],
+    [{ horas: 8, desde: '23:00' }, 'N', 'noche'],
+    [{ horas: 0 }, 'L', 'franco'],
+    [{ horas: 0 }, 'V', 'vacaciones'],
+    [{ horas: 0 }, 'E', 'enfermedad'],
+    [{ horas: 0 }, 'A', 'ausencia'],
+  ]
+
+  const hoja = (
+    <HojaImpresion titulo={`Cronograma · ${nombre}`} detalle={detalleHoja} tarjetas={tarjetas} pie={<PieImpresion />}>
+      <div className="hoja-cal" style={{ '--semanas': semanas }}>
+        <div className="cal-semana" aria-hidden="true">
+          {SEMANA.map((d) => <div key={d}>{d}</div>)}
+        </div>
+        <div className="cal-grilla">
+          {celdas.map((d, i) => {
+            if (d === null) return <div key={`v${i}`} className="cal-celda cal-vacia" />
+            const fecha = fechaDia(mes.clave, d)
+            const filas = porFecha[fecha] || []
+            const mar = marcas[fecha] || []
+            return (
+              <div key={fecha} className={`cal-celda${diaSemana(fecha) === 0 ? ' dom' : ''}`}>
+                <div className="cal-top">
+                  <span>{d}</span>
+                  {mar.length ? (
+                    <span className="cal-marcas">
+                      {mar.map((m) => <i key={m.id} className={m.tipo === 'pendiente' ? 'pendiente' : m.tipo === 'aviso' ? 'aviso' : ''} />)}
+                    </span>
+                  ) : null}
+                </div>
+                {filas.map((t) => {
+                  if (!t.codigo) return <p key={t.hotel_id} className="cal-lib">Turno liberado*</p>
+                  const inf = infoDe(t)
+                  const trabaja = categoriaCodigo(t.codigo, inf) === 'trabajo'
+                  return (
+                    <div key={t.hotel_id} className="cal-turno">
+                      <span className={`hoja-cod${t.cambiado ? ' cambiado' : ''}`} style={estiloCodigo(inf, t.codigo)}>
+                        {t.codigo}{t.cambiado ? '*' : ''}
+                      </span>
+                      <span className="cal-det">{trabaja ? `${rangoTexto(inf)} · ${hotel[t.hotel_id] || ''}` : inf?.descripcion}</span>
+                    </div>
+                  )
+                })}
+                {!filas.length ? <p className="cal-sin">Sin turno</p> : null}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
+      <ul className="hoja-leyenda" aria-label="Referencias">
+        {LEYENDA.map(([inf, cod, texto]) => (
+          <li key={cod}><span className="hoja-cod" style={estiloCodigo(inf, cod)}>{cod}</span>{texto}</li>
+        ))}
+        <li><b>*</b> modificado por un cambio aceptado</li>
+        <li><i /> cambio aplicado</li>
+        <li><i className="pendiente" /> solicitud pendiente</li>
+        <li><i className="aviso" /> aviso</li>
+      </ul>
+
+      <section className="hoja-nov" aria-label="Novedades del mes">
+        <h2>Novedades del mes</h2>
+        {sol.error ? (
+          <p className="hoja-nota">Para ver el detalle de solicitudes y avisos falta ejecutar el parche 06 en Supabase.</p>
+        ) : novImp.length ? (
+          <ul style={{ columnCount: columnasNov }}>
+            {novImp.map((s) => {
+              const est = s.clase === 'aviso' ? { texto: 'Aviso' } : ESTADOS_SOLICITUD[s.estado]
+              return (
+                <li key={s.id}>
+                  <b>{est?.texto}</b>
+                  {textoNovedad(s, empleado.id)}
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <p className="hoja-nota">No hay cambios, avisos ni solicitudes en este mes.</p>
+        )}
+        {novedades.length > MAX_NOV ? <p className="hoja-nota">…y {novedades.length - MAX_NOV} más (se ven en pantalla).</p> : null}
+      </section>
+    </HojaImpresion>
+  )
+
   return (
-    <div className="space-y-6 print:pb-8">
-      <EncabezadoReporte titulo={`Cronograma · ${nombre}`} detalle={`${mes.titulo}${empleado.grupo ? ` · ${empleado.grupo === 'Mucama' ? 'Housekeeping' : 'Conserje'}` : ''}`} />
+    <div className="space-y-6 print:!mt-0">
 
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div>
@@ -142,9 +233,8 @@ export default async function Cronograma({ searchParams }) {
           </div>
         ))}
       </section>
-      <TarjetasReporte items={tarjetas} />
 
-      <section aria-labelledby="mes-titulo">
+      <section aria-labelledby="mes-titulo" className="print:hidden">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 id="mes-titulo" className="text-xl font-bold capitalize">{mes.titulo}</h2>
           <div className="flex gap-2 print:hidden">
@@ -247,7 +337,7 @@ export default async function Cronograma({ searchParams }) {
         </ul>
       </section>
 
-      <section aria-labelledby="novedades">
+      <section aria-labelledby="novedades" className="print:hidden">
         <h2 id="novedades" className="mb-2 text-xl font-bold">Novedades del mes</h2>
         {sol.error ? (
           <p className="text-sm text-suave">Los cambios de turno se ven marcados en el calendario. Para ver también el detalle de solicitudes y avisos falta ejecutar el parche 06 en Supabase.</p>
@@ -268,7 +358,7 @@ export default async function Cronograma({ searchParams }) {
         )}
       </section>
 
-      <PieImpresion />
+      {hoja}
     </div>
   )
 }
